@@ -30,14 +30,17 @@ trigger it in one of these ways:
 
 C3 is 1 bar, C#3 1/2, D3 1/4, D#3 1/4T, E3 1/8, F3 1/8T, F#3 1/16, G3 1/16T, G#3 1/32,
 A3 1/32T, A#3 1/64. The pads in the plugin window show the same notes. Hold a note to
-stutter at that rate.
+stutter at that rate. **B3**, just above them, holds **BRAKE**.
 
-### Cubase / Nuendo (untested)
+### Cubase (tested) / Nuendo (untested)
 
 1. Put **Simple Stutter** on an insert of the track you want to stutter.
-2. Create a MIDI track. Set its **output** to **Simple Stutter** (it's listed by the
-   track it's inserted on).
+2. Create a MIDI track. Set its **output** to **Simple Stutter**. It is listed by the
+   track and slot it sits in, such as `Serum 2 01: Ins. 1 - Simple Stutter`.
 3. Draw or play notes on the MIDI track.
+
+A held note picks the rate and overrides the **Grid** setting while it is held. A long
+note means a long stutter, so use short notes where you want short bursts.
 
 ### Ableton Live (untested)
 

@@ -80,8 +80,9 @@ count.
 ## 6. Formats and hosts
 
 - VST3 `Fx`, stereo or mono, with an event input for the MIDI triggers. **[done]**
-- Tested in Cubase and Ableton Live 12, including MIDI routing to an audio effect in
-  each. **[v1]**
+- Tested in Cubase (2026-10-20: HOLD, Brake, MIDI-track triggering on a Serum insert).
+  **[done]**
+- Tested in Ableton Live 12, including MIDI routing to an audio effect. **[v1]**
 - CLAP for Bitwig. **[later]**
 
 ## 7. Ideas after 1.0 **[later]**

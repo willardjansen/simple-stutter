@@ -65,8 +65,8 @@ fetched. No JUCE patch is needed.
 
 ## Status
 
-The engine, all four triggers, Brake and the editor are done, with headless checks for each. Not yet
-tried in a DAW.
+The engine, all four triggers, Brake and the editor are done, with headless checks for each.
+Tested in Cubase; Ableton Live and Bitwig are untested.
 
 ## Licence
 
