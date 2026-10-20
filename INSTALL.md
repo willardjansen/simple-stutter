@@ -1,0 +1,74 @@
+# Simple Stutter: installing and routing
+
+A tempo-synced beat repeat and stutter for audio.
+
+---
+
+## Install (Windows)
+
+Unzip and put `Simple Stutter.vst3` in:
+
+```
+C:\Program Files\Common Files\VST3\
+```
+
+Then rescan plugins in your DAW. A macOS build is not available yet.
+
+---
+
+## It's an ordinary audio effect
+
+Put **Simple Stutter** on an insert of any audio, instrument or group track. Then
+trigger it in one of these ways:
+
+- Hold **HOLD** in the plugin window, or draw automation for the **Repeat** parameter.
+- Turn on **Auto** to have it repeat by itself (by default, the last beat of every bar).
+- Hold one of the pads in the plugin window.
+- Play MIDI notes into it (below).
+
+## Triggering with MIDI notes (optional)
+
+C3 is 1 bar, C#3 1/2, D3 1/4, D#3 1/4T, E3 1/8, F3 1/8T, F#3 1/16, G3 1/16T, G#3 1/32,
+A3 1/32T, A#3 1/64. The pads in the plugin window show the same notes. Hold a note to
+stutter at that rate.
+
+### Cubase / Nuendo (untested)
+
+1. Put **Simple Stutter** on an insert of the track you want to stutter.
+2. Create a MIDI track. Set its **output** to **Simple Stutter** (it's listed by the
+   track it's inserted on).
+3. Draw or play notes on the MIDI track.
+
+### Ableton Live (untested)
+
+1. Put **Simple Stutter** on the track you want to stutter.
+2. Create a MIDI track. Set its **MIDI To** to that track, and in the dropdown underneath
+   pick **Simple Stutter**.
+3. Draw or play notes on the MIDI track (arm it, or set Monitor to `In`, to play live).
+
+### Bitwig Studio (untested)
+
+Put **Simple Stutter** on the track. Route a note track's output to it, or use Bitwig's
+Note Receiver device on the track in front of it.
+
+---
+
+## Controls
+
+| Control | What it does |
+| --- | --- |
+| **HOLD / Repeat** | Repeats while held or while the Repeat automation is on. |
+| **Pads** | Hold to repeat at that rate. Slide across them to change rate. |
+| **Grid** | How long each repeat is when HOLD, Repeat or Auto triggers it. Changes take effect from the next repeat, so automating it smaller makes a roll. |
+| **Direction** | Forward, Reverse, or Alternate (every other repeat backwards). |
+| **Mode** | Insert replaces the track while repeating. Mix plays the repeats on top of it. |
+| **Quantize start** | Starts each repeat on the grid line just passed, so a late trigger is still in time. |
+| **Gate** | How much of each repeat sounds. Lower values chop. |
+| **Decay** | How much quieter each repeat gets. |
+| **Pitch** | Semitones per repeat. −12 is the classic slowing-down dive. |
+| **Fade** | Smooths the edges of each repeat against clicks. Also the release. |
+| **Auto** | Repeats by itself: a window opens at **Offset** (in 16ths) in every **Interval**, stays open for **Length** (16ths), and only happens if **Chance** allows. Needs the transport running. |
+
+---
+
+Free and open source under the GNU AGPLv3.

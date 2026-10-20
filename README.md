@@ -1,0 +1,65 @@
+# Simple Stutter
+
+A free VST3 beat repeat and stutter effect for audio, in the spirit of Ableton's Beat
+Repeat. It grabs a tempo-synced slice of whatever is playing through it and repeats it:
+snare rolls into a drop, chopped vocal stutters, half-speed tape dives, reversed
+repeats. Cubase has no built-in equivalent.
+
+The full design is in [SPEC.md](SPEC.md), which also marks what is done and what is still
+to come.
+
+## How it works
+
+When a stutter starts, the slice's first pass is the live audio, recorded as it plays.
+From the second pass on, the recording is repeated. Starting is seamless and adds no
+latency.
+
+**Grid** sets the slice length, from 1 bar to 1/64, with triplets. Changing it while
+repeating takes effect from the next repeat, so automating Grid from 1/4 down to 1/32
+gives the classic build-up roll.
+
+**Quantize start** (on by default) starts the slice on the grid line just passed. A
+trigger that lands late, such as a hand-played note or a parameter change that arrives
+with the next audio block, still repeats exactly in time. Snapping back is free because
+the audio since that line has already played, and it's exactly what the first pass would
+have been.
+
+### Four ways to trigger
+
+| Trigger | How |
+| --- | --- |
+| **Repeat** | An automatable switch. Draw it on the timeline, or hold the **HOLD** button. Uses the Grid setting. |
+| **Auto** | Repeats by itself: a window opens at **Offset** (in 16ths) in every **Interval** and stays open for **Length**, if **Chance** allows. The defaults stutter the last beat of every bar. |
+| **MIDI notes** | Route a MIDI track to the plugin. C3 is 1 bar, C#3 1/2, D3 1/4 and so on up to A#3 for 1/64. Hold a note to stutter at that rate. |
+| **Pads** | The same 11 rates in the plugin window. Hold one, or slide across them. |
+
+### Shaping
+
+| Control | What it does |
+| --- | --- |
+| **Gate** | How much of each repeat sounds. Lower values chop. |
+| **Decay** | Each repeat quieter than the last. |
+| **Pitch** | Semitones per repeat: −12 halves the speed on every repeat (the tape dive), +12 doubles it. |
+| **Direction** | Forward, Reverse, or Alternate (every other repeat reversed). |
+| **Mode** | Insert replaces the track while repeating; Mix plays the repeats on top. |
+| **Fade** | Edges of each repeat, against clicks. Also the release time. |
+
+## Building
+
+Windows, Visual Studio 2022, CMake:
+
+```powershell
+.\build.ps1          # configure if needed, build, run StutterTest, install the VST3
+```
+
+JUCE 9.0.1 is used from a local `JUCE/` checkout if present (gitignored), otherwise
+fetched. No JUCE patch is needed.
+
+## Status
+
+The engine, all four triggers and the editor are done, with 67 headless checks. Not yet
+tried in a DAW.
+
+## Licence
+
+GNU AGPLv3, as JUCE's free licence requires. See [LICENSE](LICENSE).

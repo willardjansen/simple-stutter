@@ -1,0 +1,50 @@
+# Working in this repo
+
+A JUCE 9 VST3 audio effect: tempo-synced beat repeat and stutter. Read `README.md` for the
+model and `SPEC.md` for the plan and what is done.
+
+## Build and test
+
+```powershell
+.\build.ps1          # configure if needed, build Release, run tests, install
+```
+
+CMake is **not on PATH**. Use `C:\Program Files\CMake\bin\cmake.exe` if invoking it
+directly. Generator `Visual Studio 17 2022 -A x64`.
+
+**Run `StutterTest.exe` after every change to the engine or processor.** A clean compile
+is not evidence the slices are right.
+
+Installing fails while a host has the plugin open. Ask for the host to be closed rather
+than retrying.
+
+Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
+`RELEASE_NOTES.md` (the workflow reads it), tag `v*` and push the tag.
+
+## Conventions
+
+- JUCE house style: `juce::` qualified, no `using namespace`, Allman braces, space before
+  the argument paren, 4 spaces.
+- Keep `juce_recommended_warning_flags` clean.
+- Audio-thread code allocates nothing (watch for `StringArray`s: use `numGrids`, not
+  `getGridNames().size()`). Only `StutterEngine::prepare` allocates.
+- Tests set every setting they depend on explicitly. Processor tests must call
+  `setRateAndBufferSizeDetails` before `prepareToPlay`, as hosts do.
+
+## Invariants: do not "simplify" these away
+
+- **Repeat 0 is the live input.** That is what makes engaging seamless, needs no latency,
+  and lets a slice start in the past for free. At full gate, engage and release within
+  repeat 0 are bit-exact; `testRelease` pins it.
+- **Quantize snaps back, never forward.** The slice starts on the grid line just passed,
+  so the first repeat lands on the next one. Auto edges are already exact and skip it.
+- **The slice is a separate buffer from the history ring.** A long stutter must not be
+  overwritten by new input; `testLongStutter` pins it.
+- **Grid changes apply at repeat boundaries**, read from the settings there, never
+  mid-repeat.
+- **Auto edges split the block** and are counted per window with `lastRolledWindow`, so a
+  window on a block boundary fires once. Closings sort before openings at one sample.
+- The Grid list is stored by index in users' projects *and* mapped to trigger notes in
+  order. Add items only at the end, and update `numGrids`.
+- Ships as an `Fx` with an event input (NEEDS_MIDI_INPUT). It is a real audio effect,
+  unlike the MIDI-generating Simple plugins, which ship as Instruments.
