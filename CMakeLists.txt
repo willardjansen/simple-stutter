@@ -47,6 +47,7 @@ juce_add_plugin(SimpleStutter
     PRODUCT_NAME             "Simple Stutter")
 
 set(STUTTER_SOURCES
+    Source/BrakeEngine.cpp
     Source/StutterEngine.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)

@@ -69,7 +69,7 @@ private:
     void timerCallback() override;
     void setUpCaption (juce::Label&, const juce::String& text);
     void setUpCombo (juce::ComboBox&, const juce::StringArray& items, const juce::String& tooltip);
-    void holdChanged();
+    void momentaryChanged (juce::TextButton&, bool& down, const char* paramId);
 
     SimpleStutterAudioProcessor& processor;
 
@@ -79,17 +79,19 @@ private:
 
     juce::TextButton holdButton { "HOLD" };
     bool holding = false;
+    juce::TextButton brakeButton { "BRAKE" };
+    bool braking = false;
     PadRow pads;
 
-    juce::Label gridLabel, directionLabel, modeLabel, intervalLabel;
-    juce::ComboBox gridBox, directionBox, modeBox, intervalBox;
+    juce::Label gridLabel, directionLabel, modeLabel, brakeLabel, intervalLabel;
+    juce::ComboBox gridBox, directionBox, modeBox, brakeBox, intervalBox;
     juce::ToggleButton quantizeButton { "Quantize start" };
     juce::ToggleButton autoButton { "Auto" };
 
     juce::Label status;
     juce::TooltipWindow tooltips { this };
 
-    std::unique_ptr<ComboAttachment> gridAttachment, directionAttachment, modeAttachment, intervalAttachment;
+    std::unique_ptr<ComboAttachment> gridAttachment, directionAttachment, modeAttachment, brakeAttachment, intervalAttachment;
     std::unique_ptr<ButtonAttachment> quantizeAttachment, autoAttachment;
 
     juce::Rectangle<int> autoPanel;

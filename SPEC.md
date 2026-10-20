@@ -42,6 +42,18 @@ the Grid parameter does.
 | MIDI notes | C3 (60) to A#3 (70), one per grid, last pressed wins. Sample-accurate, then quantized. Other notes are ignored and no MIDI is passed on. |
 | Pads | The 11 grids in the editor, hold or slide. Not automatable, not saved. |
 
+## 3a. Brake **[done]**
+
+A tape stop after the stutter, so it slows whatever comes out, repeats included.
+
+| | |
+| --- | --- |
+| Triggers | The Brake parameter (BRAKE in the editor, momentary, records as a gesture) and note B3 (71). Held, not one-shot. |
+| Speed | Falls in a straight line from 1 to 0 over Brake Time (1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars; default 1/2), longest 8 s. Reads only behind the input, so no look-ahead and no latency. |
+| Start | Seamless: the first braked sample is the input. |
+| End | The last Fade fades out, then silence until let go. Letting go crossfades to dry over Fade. |
+| Restart | Engaging while still releasing declicks over Fade. |
+
 ## 4. Controls (all automatable) **[done]**
 
 | Control | Range | Notes |
@@ -85,7 +97,8 @@ count.
 
 - Headless engine and processor tests (`StutterTest`): transparency, slice replay, past
   starts, gate, decay, direction, pitch, mix, release, declick, grid changes, block-size
-  independence, long stutters, quantize snap, Auto windows and chance, MIDI notes,
+  independence, long stutters, brake (tape position, standstill, release, clicks, block
+  size, B3, parameter, brake time), quantize snap, Auto windows and chance, MIDI notes,
   transport stop, bypass, state. **[done]**
 - Real-DAW check: a drum loop at 120 and 174 BPM; draw Repeat on beat 4 and check the
   repeats sit on the grid; play notes from a MIDI track; Auto at defaults. **[v1]**

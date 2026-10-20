@@ -152,8 +152,18 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     holdButton.setColour (juce::TextButton::buttonColourId, padIdle);
     holdButton.setColour (juce::TextButton::buttonOnColourId, accent);
     holdButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
-    holdButton.onStateChange = [this] { holdChanged(); };
+    holdButton.onStateChange = [this] { momentaryChanged (holdButton, holding, "repeat"); };
     addAndMakeVisible (holdButton);
+
+    brakeButton.setTooltip ("Hold to slow everything to a stop, like a tape or turntable losing "
+                            "power, over the Brake time. Let go to come back. This is the Brake "
+                            "parameter, and note " + noteName (SimpleStutterAudioProcessor::brakeNote)
+                            + " does the same.");
+    brakeButton.setColour (juce::TextButton::buttonColourId, padIdle);
+    brakeButton.setColour (juce::TextButton::buttonOnColourId, accent);
+    brakeButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    brakeButton.onStateChange = [this] { momentaryChanged (brakeButton, braking, "brake"); };
+    addAndMakeVisible (brakeButton);
 
     pads.setTooltip ("Hold a pad to repeat at that grid, and slide across them to change it. "
                      "MIDI notes do the same: route a MIDI track to Simple Stutter and play "
@@ -174,6 +184,10 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     setUpCombo (modeBox, { "Insert", "Mix" },
                 "Insert replaces the track with the repeats. Mix plays them on top of it.");
 
+    setUpCaption (brakeLabel, "Brake");
+    setUpCombo (brakeBox, SimpleStutterAudioProcessor::getBrakeTimeNames(),
+                "How long BRAKE takes to slow to a standstill.");
+
     quantizeButton.setTooltip ("Starts each slice on the grid line just passed, so a late "
                                "trigger still repeats in time. Off starts it exactly when triggered.");
     addAndMakeVisible (quantizeButton);
@@ -193,24 +207,31 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     gridAttachment      = std::make_unique<ComboAttachment> (processor.apvts, "grid", gridBox);
     directionAttachment = std::make_unique<ComboAttachment> (processor.apvts, "direction", directionBox);
     modeAttachment      = std::make_unique<ComboAttachment> (processor.apvts, "mode", modeBox);
+    brakeAttachment     = std::make_unique<ComboAttachment> (processor.apvts, "braketime", brakeBox);
     intervalAttachment  = std::make_unique<ComboAttachment> (processor.apvts, "interval", intervalBox);
     quantizeAttachment  = std::make_unique<ButtonAttachment> (processor.apvts, "quantize", quantizeButton);
     autoAttachment      = std::make_unique<ButtonAttachment> (processor.apvts, "auto", autoButton);
 
-    setSize (820, 400);
+    setSize (940, 400);
     timerCallback();
     startTimerHz (30);
 }
 
 SimpleStutterAudioProcessorEditor::~SimpleStutterAudioProcessorEditor()
 {
-    // A pad or the hold button held while the window closes must not stay stuck on.
+    // A pad or button held while the window closes must not stay stuck on.
     processor.setPad (-1);
 
     if (holding)
     {
         holdButton.setState (juce::Button::buttonNormal);
-        holdChanged();
+        momentaryChanged (holdButton, holding, "repeat");
+    }
+
+    if (braking)
+    {
+        brakeButton.setState (juce::Button::buttonNormal);
+        momentaryChanged (brakeButton, braking, "brake");
     }
 }
 
@@ -229,20 +250,21 @@ void SimpleStutterAudioProcessorEditor::setUpCombo (juce::ComboBox& box, const j
     addAndMakeVisible (box);
 }
 
-void SimpleStutterAudioProcessorEditor::holdChanged()
+void SimpleStutterAudioProcessorEditor::momentaryChanged (juce::TextButton& button, bool& down,
+                                                          const char* paramId)
 {
-    // Momentary: down sets Repeat, up clears it, each as one gesture so a host
+    // Momentary: down sets the parameter, up clears it, each as one gesture so a host
     // recording automation writes the hold as it was played.
-    const auto down = holdButton.isDown();
+    const auto isDown = button.isDown();
 
-    if (down == holding)
+    if (isDown == down)
         return;
 
-    holding = down;
+    down = isDown;
 
-    auto* param = processor.apvts.getParameter ("repeat");
+    auto* param = processor.apvts.getParameter (paramId);
     param->beginChangeGesture();
-    param->setValueNotifyingHost (down ? 1.0f : 0.0f);
+    param->setValueNotifyingHost (isDown ? 1.0f : 0.0f);
     param->endChangeGesture();
 }
 
@@ -269,6 +291,8 @@ void SimpleStutterAudioProcessorEditor::resized()
     auto top = area.removeFromTop (96);
     holdButton.setBounds (top.removeFromLeft (110).reduced (3));
     top.removeFromLeft (8);
+    brakeButton.setBounds (top.removeFromRight (110).reduced (3));
+    top.removeFromRight (8);
     pads.setBounds (top);
 
     area.removeFromTop (14);
@@ -287,6 +311,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     row (left, gridLabel, gridBox);
     row (left, directionLabel, directionBox);
     row (left, modeLabel, modeBox);
+    row (left, brakeLabel, brakeBox);
     quantizeButton.setBounds (left.removeFromTop (26));
 
     area.removeFromLeft (12);
@@ -327,6 +352,7 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
 
     // Lit when Repeat is on from automation too, not only while clicked.
     holdButton.setToggleState (repeatOn || holding, juce::dontSendNotification);
+    brakeButton.setToggleState (s.braking || braking, juce::dontSendNotification);
     pads.setLit (s.gridIndex, s.sounding);
 
     const auto autoOn = processor.apvts.getRawParameterValue ("auto")->load() > 0.5f;
@@ -339,7 +365,11 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
     juce::String text;
     const auto grid = SimpleStutterAudioProcessor::getGridNames()[s.gridIndex];
 
-    if (s.sounding)
+    if (s.stopped)
+        text = "Stopped. Let go of BRAKE to come back.";
+    else if (s.braking)
+        text = "Braking";
+    else if (s.sounding)
         text = "Repeating " + grid + (s.repeat == 0 ? juce::String (", capturing the slice")
                                                     : ", repeat " + juce::String (s.repeat));
     else if (autoOn && ! s.playing)
@@ -347,7 +377,8 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
     else
         text = "Hold HOLD or a pad, automate Repeat, or play MIDI notes "
                + noteName (SimpleStutterAudioProcessor::firstTriggerNote) + " to "
-               + noteName (SimpleStutterAudioProcessor::firstTriggerNote + SimpleStutterAudioProcessor::numGrids - 1) + ".";
+               + noteName (SimpleStutterAudioProcessor::firstTriggerNote + SimpleStutterAudioProcessor::numGrids - 1)
+               + ". " + noteName (SimpleStutterAudioProcessor::brakeNote) + " brakes.";
 
     status.setText (text, juce::dontSendNotification);
 }

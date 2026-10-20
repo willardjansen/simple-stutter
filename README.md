@@ -44,6 +44,14 @@ have been.
 | **Mode** | Insert replaces the track while repeating; Mix plays the repeats on top. |
 | **Fade** | Edges of each repeat, against clicks. Also the release time. |
 
+### Brake
+
+A tape stop. Hold **BRAKE** (or draw the Brake automation, or hold note **B3**) and
+everything coming out of the plugin, repeats included, slows to a standstill over the
+**Brake** time, from 1/16 to 2 bars, like a tape machine or turntable losing power. It
+stays stopped until you let go, then comes straight back in. The start is seamless and
+it adds no latency.
+
 ## Building
 
 Windows, Visual Studio 2022, CMake:
@@ -57,7 +65,7 @@ fetched. No JUCE patch is needed.
 
 ## Status
 
-The engine, all four triggers and the editor are done, with 67 headless checks. Not yet
+The engine, all four triggers, Brake and the editor are done, with headless checks for each. Not yet
 tried in a DAW.
 
 ## Licence

@@ -34,6 +34,20 @@ double SimpleStutterAudioProcessor::quartersForGrid (int gridIndex, double barQu
     return index == 0 ? barQuarters : quarters[index];
 }
 
+juce::StringArray SimpleStutterAudioProcessor::getBrakeTimeNames()
+{
+    // Stored by index in users' projects. Add items only at the end.
+    return { "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars" };
+}
+
+double SimpleStutterAudioProcessor::quartersForBrakeTime (int index, double barQuarters) noexcept
+{
+    static constexpr double quarters[] = { 0.25, 0.5, 1.0, 2.0, 0.0, 0.0 };
+
+    const auto i = juce::jlimit (0, (int) std::size (quarters) - 1, index);
+    return i == 4 ? barQuarters : i == 5 ? 2.0 * barQuarters : quarters[i];
+}
+
 juce::StringArray SimpleStutterAudioProcessor::getIntervalNames()
 {
     return { "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
@@ -96,6 +110,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout SimpleStutterAudioProcessor:
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "chance", 1 }, "Chance", percent(), 100.0f));
 
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "brake", 1 }, "Brake", false));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "braketime", 1 }, "Brake Time", getBrakeTimeNames(), 3));   // 1/2
+
     return layout;
 }
 
@@ -119,6 +139,8 @@ SimpleStutterAudioProcessor::SimpleStutterAudioProcessor()
     offsetParam    = apvts.getRawParameterValue ("offset");
     lengthParam    = apvts.getRawParameterValue ("length");
     chanceParam    = apvts.getRawParameterValue ("chance");
+    brakeParam     = apvts.getRawParameterValue ("brake");
+    brakeTimeParam = apvts.getRawParameterValue ("braketime");
 }
 
 bool SimpleStutterAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -131,6 +153,7 @@ bool SimpleStutterAudioProcessor::isBusesLayoutSupported (const BusesLayout& lay
 void SimpleStutterAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (getTotalNumOutputChannels(), (int) std::ceil (sampleRate * maxSliceSeconds));
+    brake.prepare (getTotalNumOutputChannels(), (int) std::ceil (sampleRate * maxSliceSeconds));
     reset();
 }
 
@@ -138,6 +161,8 @@ void SimpleStutterAudioProcessor::reset()
 {
     engine.reset();
     numHeld = 0;
+    brake.reset();
+    brakeHeld = false;
     autoActive = false;
     autoWindow = -1;
     lastRolledWindow = std::numeric_limits<long long>::min();
@@ -269,6 +294,21 @@ void SimpleStutterAudioProcessor::updateTrigger (const Transport& t, int sampleI
     }
 }
 
+void SimpleStutterAudioProcessor::updateBrake (const Transport& t)
+{
+    const auto wanted = brakeParam->load() > 0.5f || brakeHeld;
+
+    if (wanted && ! brake.isEngaged())
+    {
+        const auto quarters = quartersForBrakeTime ((int) brakeTimeParam->load(), t.barQuarters);
+        brake.engage (quarters * t.samplesPerQuarter, juce::roundToInt (fadeParam->load() / 1000.0 * getSampleRate()));
+    }
+    else if (! wanted && brake.isEngaged())
+    {
+        brake.release();
+    }
+}
+
 //==============================================================================
 void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
@@ -330,10 +370,12 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             channels[(size_t) ch] = buffer.getWritePointer (ch) + done;
 
         engine.process (channels.data(), numChannels, sample - done, makeSettings (t));
+        brake.process (channels.data(), numChannels, sample - done);
         done = sample;
     };
 
     updateTrigger (t, 0, false);
+    updateBrake (t);
 
     auto edge = 0;
     auto event = midi.begin();
@@ -372,12 +414,23 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             const auto m = meta.getMessage();
             processTo (juce::jlimit (0, numSamples, meta.samplePosition));
 
+            if (m.isNoteOnOrOff() && m.getNoteNumber() == brakeNote)
+            {
+                brakeHeld = m.isNoteOn();
+                updateBrake (t);
+                continue;
+            }
+
             if (m.isNoteOn())
                 noteOn (m.getNoteNumber());
             else if (m.isNoteOff())
                 noteOff (m.getNoteNumber());
             else if (m.isAllNotesOff() || m.isAllSoundOff())
+            {
                 numHeld = 0;
+                brakeHeld = false;
+                updateBrake (t);
+            }
             else
                 continue;
 
@@ -395,6 +448,8 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     statusRepeat.store (engine.getRepeat());
     statusGrid.store (activeGrid());
     statusPlaying.store (t.playing);
+    statusBraking.store (brake.isEngaged());
+    statusStopped.store (brake.isStopped());
 }
 
 void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -403,6 +458,8 @@ void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>
     // from bypass doesn't resume a stale slice.
     engine.stop();
     numHeld = 0;
+    brake.stop();
+    brakeHeld = false;
     autoActive = false;
     wasPlaying = false;
     midi.clear();
@@ -411,6 +468,8 @@ void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>
         buffer.clear (ch, 0, buffer.getNumSamples());
 
     statusSounding.store (false);
+    statusBraking.store (false);
+    statusStopped.store (false);
 }
 
 //==============================================================================
@@ -421,6 +480,8 @@ SimpleStutterAudioProcessor::Status SimpleStutterAudioProcessor::getStatus() con
     s.repeat = statusRepeat.load();
     s.gridIndex = statusGrid.load();
     s.playing = statusPlaying.load();
+    s.braking = statusBraking.load();
+    s.stopped = statusStopped.load();
     return s;
 }
 

@@ -23,6 +23,7 @@
     1/16 is 6000. Input is noise, so a match can only come from the right slice.
 */
 
+#include "../Source/BrakeEngine.h"
 #include "../Source/PluginProcessor.h"
 #include "../Source/StutterEngine.h"
 
@@ -440,6 +441,92 @@ void testLongStutter()
 }
 
 //==============================================================================
+// Brake
+
+/** Runs the input through a brake that engages at engageAt and releases at releaseAt.
+    Blocks are split at those points, as the processor's events split them. */
+Signal runBrake (const Signal& in, double length, int engageAt, int releaseAt, int blockSize = 512)
+{
+    BrakeEngine brake;
+    brake.prepare (2, 96000);
+
+    Signal out = in;
+    const auto total = (int) in[0].size();
+
+    for (int start = 0; start < total;)
+    {
+        auto end = juce::jmin (total, start + blockSize);
+
+        for (auto edge : { engageAt, releaseAt })
+            if (edge > start && edge < end)
+                end = edge;
+
+        if (start == engageAt)
+            brake.engage (length, fade);
+
+        if (start == releaseAt)
+            brake.release();
+
+        float* channels[] = { out[0].data() + start, out[1].data() + start };
+        brake.process (channels, 2, end - start);
+        start = end;
+    }
+
+    return out;
+}
+
+/** Each sample's value is its own index (scaled), so the output shows where the tape is. */
+Signal ramp (int length)
+{
+    Signal s;
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        s[(size_t) ch].resize ((size_t) length);
+
+        for (int i = 0; i < length; ++i)
+            s[(size_t) ch][(size_t) i] = (ch == 0 ? 1.0e-5f : -1.0e-5f) * (float) i;
+    }
+
+    return s;
+}
+
+void testBrake()
+{
+    section ("Brake");
+
+    const auto in = noise (60000);
+    check (runBrake (in, 24000.0, -1, -1) == in, "idle is transparent");
+
+    const auto r = ramp (60000);
+    const auto out = runBrake (r, 24000.0, 10000, 50000);
+
+    check (matches (out, 0, r, 0, 0, 10001), "dry up to the brake, and its first sample is the input itself");
+
+    // Speed falls in a straight line, so k samples in the tape has moved k - k(k-1)/2L.
+    const auto k = 12000.0;
+    const auto expected = 10000.0 + k - k * (k - 1.0) / (2.0 * 24000.0);
+    check (std::abs (out[0][22000] - (float) (expected * 1.0e-5)) < 1.0e-5f
+               && std::abs (out[1][22000] + (float) (expected * 1.0e-5)) < 1.0e-5f,
+           "halfway through, the tape has covered three quarters of the distance");
+
+    check (silent (out, 34000, 50000), "silent from the standstill until released");
+    check (matches (out, 50000 + fade, r, 50000 + fade, 0, 10000 - fade), "dry once released");
+
+    const auto early = runBrake (r, 24000.0, 10000, 20000);
+    check (matches (early, 20000 + fade, r, 20000 + fade, 0, 40000 - fade), "released before the standstill: dry again");
+
+    // A 220 Hz sine moves at most 0.029 per sample and the fades add at most 2/96 on top.
+    // A click is a jump of the order of the signal itself, so 0.08 tells them apart.
+    const auto tone = sine (60000, 220.0);
+    check (largestStep (runBrake (tone, 24000.0, 10000, 50000), 0, 60000) < 0.08f, "no clicks from start to release");
+    check (largestStep (runBrake (tone, 24000.0, 10000, 20000), 0, 60000) < 0.08f, "no click releasing mid-brake");
+
+    check (sameSignal (runBrake (in, 24000.0, 10000, 40000, 64), runBrake (in, 24000.0, 10000, 40000, 4096)),
+           "block size makes no difference");
+}
+
+//==============================================================================
 // Processor harness
 
 struct FakeHead final : juce::AudioPlayHead
@@ -599,6 +686,30 @@ void testMidiNotes()
     check (ignored == in, "notes outside C3 to A#3 are ignored");
 }
 
+void testBrakeTriggers()
+{
+    section ("Brake triggers");
+
+    const auto in = noise (144000);
+
+    // B3 brakes over the default 1/2, two beats: 48000 samples at 120 BPM.
+    SimpleStutterAudioProcessor p;
+    const auto out = runProcessor (p, in, 512, { { 24000, 71, true }, { 120000, 71, false } });
+
+    check (matches (out, 0, in, 0, 0, 24001), "B3: dry up to the note, then seamless");
+    check (! silent (out, 24000, 71000) && silent (out, 72000, 120000), "stopped after the brake time");
+    check (matches (out, 120000 + processorFade, in, 120000 + processorFade, 0, 20000), "dry after note-off");
+
+    SimpleStutterAudioProcessor q;
+    const auto byParam = runProcessor (q, in, 512, {}, [&q] (int block) { if (block == 24064) setParam (q, "brake", 1.0f); });
+    check (silent (byParam, 72064, 144000), "the Brake parameter stops it too");
+
+    SimpleStutterAudioProcessor quick;
+    setParam (quick, "braketime", 0.0f);   // 1/16
+    const auto sixteenthBrake = runProcessor (quick, in, 512, { { 24000, 71, true }, { 72000, 71, false } });
+    check (! silent (sixteenthBrake, 24000, 29000) && silent (sixteenthBrake, 30000, 72000), "Brake time 1/16 stops in 6000 samples");
+}
+
 void testProcessorBlockSizeIndependence()
 {
     section ("Processor block size independence");
@@ -727,10 +838,12 @@ int main()
     testGridChangeWaitsForBoundary();
     testBlockSizeIndependence();
     testLongStutter();
+    testBrake();
 
     testRepeatParameterSnapsToGrid();
     testAutoWindows();
     testMidiNotes();
+    testBrakeTriggers();
     testProcessorBlockSizeIndependence();
     testStopEndsAuto();
     testBypassDropsTheSlice();

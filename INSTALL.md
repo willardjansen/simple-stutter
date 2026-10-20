@@ -59,6 +59,8 @@ Note Receiver device on the track in front of it.
 | --- | --- |
 | **HOLD / Repeat** | Repeats while held or while the Repeat automation is on. |
 | **Pads** | Hold to repeat at that rate. Slide across them to change rate. |
+| **BRAKE** | Hold to slow everything to a stop, like a tape or turntable losing power. Let go to come back. Also the Brake automation, and note **B3**. |
+| **Brake** (time) | How long BRAKE takes to reach a standstill, from 1/16 to 2 bars. |
 | **Grid** | How long each repeat is when HOLD, Repeat or Auto triggers it. Changes take effect from the next repeat, so automating it smaller makes a roll. |
 | **Direction** | Forward, Reverse, or Alternate (every other repeat backwards). |
 | **Mode** | Insert replaces the track while repeating. Mix plays the repeats on top of it. |

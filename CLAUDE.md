@@ -27,7 +27,7 @@ Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
   the argument paren, 4 spaces.
 - Keep `juce_recommended_warning_flags` clean.
 - Audio-thread code allocates nothing (watch for `StringArray`s: use `numGrids`, not
-  `getGridNames().size()`). Only `StutterEngine::prepare` allocates.
+  `getGridNames().size()`). Only the engines' `prepare` allocates.
 - Tests set every setting they depend on explicitly. Processor tests must call
   `setRateAndBufferSizeDetails` before `prepareToPlay`, as hosts do.
 
@@ -46,5 +46,8 @@ Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
   window on a block boundary fires once. Closings sort before openings at one sample.
 - The Grid list is stored by index in users' projects *and* mapped to trigger notes in
   order. Add items only at the end, and update `numGrids`.
+- **Brake reads only behind the input.** Its speed only falls, so it never needs
+  look-ahead; the history ring is sized for half the longest brake. Note B3 (71) is the
+  brake, and the Brake Time list is stored by index: add items only at the end.
 - Ships as an `Fx` with an event input (NEEDS_MIDI_INPUT). It is a real audio effect,
   unlike the MIDI-generating Simple plugins, which ship as Instruments.
