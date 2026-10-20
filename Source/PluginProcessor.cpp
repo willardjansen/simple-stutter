@@ -61,7 +61,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SimpleStutterAudioProcessor:
         juce::ParameterID { "gate", 1 }, "Gate", percent(), 100.0f));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "decay", 1 }, "Decay", percent(), 0.0f));
+        juce::ParameterID { "tail", 1 }, "Tail", percent(), 100.0f));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "pitch", 1 }, "Pitch",
@@ -108,7 +108,7 @@ SimpleStutterAudioProcessor::SimpleStutterAudioProcessor()
     repeatParam    = apvts.getRawParameterValue ("repeat");
     gridParam      = apvts.getRawParameterValue ("grid");
     gateParam      = apvts.getRawParameterValue ("gate");
-    decayParam     = apvts.getRawParameterValue ("decay");
+    tailParam      = apvts.getRawParameterValue ("tail");
     pitchParam     = apvts.getRawParameterValue ("pitch");
     directionParam = apvts.getRawParameterValue ("direction");
     mixParam       = apvts.getRawParameterValue ("mode");
@@ -161,7 +161,7 @@ StutterEngine::Settings SimpleStutterAudioProcessor::makeSettings (const Transpo
     StutterEngine::Settings s;
     s.sliceSamples = quartersForGrid (activeGrid(), t.barQuarters) * t.samplesPerQuarter;
     s.gate = gateParam->load() / 100.0f;
-    s.decay = decayParam->load() / 100.0f;
+    s.decay = 1.0f - tailParam->load() / 100.0f;   // Tail is the level kept per repeat
     s.pitchSemitones = pitchParam->load();
     s.direction = (StutterEngine::Direction) juce::jlimit (0, 2, (int) directionParam->load());
     s.mix = mixParam->load() > 0.5f;
@@ -439,7 +439,16 @@ void SimpleStutterAudioProcessor::setStateInformation (const void* data, int siz
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
+        {
+            // Projects saved before Decay became Tail: Tail keeps what Decay took away.
+            if (auto* decay = xml->getChildByAttribute ("id", "decay"))
+            {
+                decay->setAttribute ("id", "tail");
+                decay->setAttribute ("value", 100.0 - decay->getDoubleAttribute ("value"));
+            }
+
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        }
 }
 
 //==============================================================================

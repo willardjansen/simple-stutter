@@ -49,7 +49,7 @@ the Grid parameter does.
 | Repeat | Off / On | |
 | Grid | 1 bar … 1/64 with triplets | Stored by index: add only at the end |
 | Gate | 0–100% | |
-| Decay | 0–100% per repeat | |
+| Tail | 0–100%, default 100 | Level kept per repeat. Was Decay (level lost); old projects load as 100 − Decay |
 | Pitch | −12 to +12 st per repeat | Cumulative, clamped at ±48; varispeed, so it changes length too |
 | Direction | Forward / Reverse / Alternate | Repeat 0 is always forward (it's live) |
 | Mode | Insert / Mix | |

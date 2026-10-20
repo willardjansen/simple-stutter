@@ -38,7 +38,7 @@ have been.
 | Control | What it does |
 | --- | --- |
 | **Gate** | How much of each repeat sounds. Lower values chop. |
-| **Decay** | Each repeat quieter than the last. |
+| **Tail** | How long the repeats ring on: 100% keeps them all at full level, lower fades each one more. |
 | **Pitch** | Semitones per repeat: −12 halves the speed on every repeat (the tape dive), +12 doubles it. |
 | **Direction** | Forward, Reverse, or Alternate (every other repeat reversed). |
 | **Mode** | Insert replaces the track while repeating; Mix plays the repeats on top. |

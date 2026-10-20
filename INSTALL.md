@@ -64,7 +64,7 @@ Note Receiver device on the track in front of it.
 | **Mode** | Insert replaces the track while repeating. Mix plays the repeats on top of it. |
 | **Quantize start** | Starts each repeat on the grid line just passed, so a late trigger is still in time. |
 | **Gate** | How much of each repeat sounds. Lower values chop. |
-| **Decay** | How much quieter each repeat gets. |
+| **Tail** | How long the repeats ring on. 100% never fades; lower values fade them out sooner. |
 | **Pitch** | Semitones per repeat. −12 is the classic slowing-down dive. |
 | **Fade** | Smooths the edges of each repeat against clicks. Also the release. |
 | **Auto** | Repeats by itself: a window opens at **Offset** (in 16ths) in every **Interval**, stays open for **Length** (16ths), and only happens if **Chance** allows. Needs the transport running. |

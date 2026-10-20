@@ -36,7 +36,7 @@ namespace
     // The shaping knobs, then the Auto knobs.
     const KnobSpec knobSpecs[] = {
         { "gate",   "Gate",   "%",   "How much of each repeat sounds. Lower values chop the repeats short." },
-        { "decay",  "Decay",  "%",   "How much quieter each repeat gets than the one before." },
+        { "tail",   "Tail",   "%",   "How long the repeats ring on. 100% keeps every repeat at full level; lower values fade them out sooner." },
         { "pitch",  "Pitch",  " st", "Pitch change per repeat, in semitones. Negative values give the classic dive." },
         { "fade",   "Fade",   " ms", "Fade at the edges of each repeat, against clicks. Also the release time." },
         { "offset", "Offset", "",    "Where in each interval the Auto window opens, in 16ths. 12 is the last beat of a bar." },

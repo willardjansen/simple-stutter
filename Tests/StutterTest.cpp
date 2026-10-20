@@ -687,6 +687,26 @@ void testStateRoundTrip()
     check (same, "every parameter survives a save and load");
 }
 
+void testDecayBecomesTail()
+{
+    section ("Decay becomes Tail");
+
+    // Projects saved before the rename hold the level lost per repeat as "decay".
+    SimpleStutterAudioProcessor a;
+    auto xml = a.apvts.copyState().createXml();
+    auto* tail = xml->getChildByAttribute ("id", "tail");
+    tail->setAttribute ("id", "decay");
+    tail->setAttribute ("value", 30.0);
+
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary (*xml, state);
+
+    SimpleStutterAudioProcessor b;
+    b.setStateInformation (state.getData(), (int) state.getSize());
+
+    check (std::abs (b.apvts.getRawParameterValue ("tail")->load() - 70.0f) < 1.0e-3f, "an old Decay of 30% loads as Tail 70%");
+}
+
 } // namespace
 
 //==============================================================================
@@ -715,6 +735,7 @@ int main()
     testStopEndsAuto();
     testBypassDropsTheSlice();
     testStateRoundTrip();
+    testDecayBecomesTail();
 
     std::cout << std::endl << (failures == 0 ? "All tests passed." : juce::String (failures) + " test(s) FAILED.")
               << std::endl;

@@ -130,7 +130,7 @@ private:
     std::atomic<float>* repeatParam    = nullptr;
     std::atomic<float>* gridParam      = nullptr;
     std::atomic<float>* gateParam      = nullptr;
-    std::atomic<float>* decayParam     = nullptr;
+    std::atomic<float>* tailParam      = nullptr;
     std::atomic<float>* pitchParam     = nullptr;
     std::atomic<float>* directionParam = nullptr;
     std::atomic<float>* mixParam       = nullptr;
