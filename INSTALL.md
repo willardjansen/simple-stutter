@@ -12,6 +12,13 @@ Unzip and put `Simple Stutter.vst3` in:
 C:\Program Files\Common Files\VST3\
 ```
 
+For **Bitwig** (and Reaper, Studio One and other CLAP hosts), you can use
+`Simple Stutter.clap` instead. Put it in:
+
+```
+C:\Program Files\Common Files\CLAP\
+```
+
 Then rescan plugins in your DAW. A macOS build is not available yet.
 
 ---

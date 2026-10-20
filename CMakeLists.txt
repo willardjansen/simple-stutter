@@ -31,6 +31,24 @@ else()
 endif()
 
 #==============================================================================
+# CLAP, through the unofficial clap-juce-extensions: JUCE 9 has no CLAP wrapper.
+#
+# The VST3 works in Bitwig; the CLAP is Bitwig's (and Reaper's, Studio One's) native
+# format, shipped alongside so every plugin comes in both.
+# Pinned to a commit; the library has no release tags.
+set(STUTTER_CLAP_JUCE_COMMIT "7adee3a1bd4684d4caa5601100e364abccff4b4d" CACHE STRING
+    "clap-juce-extensions commit to fetch")
+
+include(FetchContent)
+FetchContent_Declare(clap-juce-extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG        ${STUTTER_CLAP_JUCE_COMMIT}
+    GIT_SUBMODULES_RECURSE TRUE
+    SOURCE_SUBDIR  do-not-add)
+FetchContent_MakeAvailable(clap-juce-extensions)
+add_subdirectory("${clap-juce-extensions_SOURCE_DIR}" "${clap-juce-extensions_BINARY_DIR}" EXCLUDE_FROM_ALL)
+
+#==============================================================================
 juce_add_plugin(SimpleStutter
     COMPANY_NAME            "Willard Jansen"
     BUNDLE_ID               "com.willardjansen.simplestutter"
@@ -45,6 +63,12 @@ juce_add_plugin(SimpleStutter
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD  FALSE
     PRODUCT_NAME             "Simple Stutter")
+
+# Builds SimpleStutter_CLAP next to the VST3. The ID is stored in users' projects: never
+# change it.
+clap_juce_extensions_plugin(TARGET SimpleStutter
+    CLAP_ID "com.willardjansen.simplestutter"
+    CLAP_FEATURES audio-effect glitch)
 
 set(STUTTER_SOURCES
     Source/BrakeEngine.cpp
