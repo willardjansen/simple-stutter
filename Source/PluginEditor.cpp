@@ -209,6 +209,14 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     depthSlider.setTooltip ("How far WOBBLE sags and how much it warbles. 100% is about two semitones down.");
     addAndMakeVisible (depthSlider);
 
+    setUpCaption (dirtLabel, "Dirt");
+    dirtSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    dirtSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 20);
+    dirtSlider.setColour (juce::Slider::trackColourId, accent);
+    dirtSlider.setTooltip ("VHS character during WOBBLE: a narrower band, crunchy saturation, "
+                           "tape hiss and the odd dropout. 0% is a clean wobble.");
+    addAndMakeVisible (dirtSlider);
+
     quantizeButton.setTooltip ("Starts each slice on the grid line just passed, so a late "
                                "trigger still repeats in time. Off starts it exactly when triggered.");
     addAndMakeVisible (quantizeButton);
@@ -233,6 +241,9 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     depthAttachment     = std::make_unique<SliderAttachment> (processor.apvts, "wobbledepth", depthSlider);
     depthSlider.setTextValueSuffix ("%");
     depthSlider.setNumDecimalPlacesToDisplay (0);
+    dirtAttachment      = std::make_unique<SliderAttachment> (processor.apvts, "wobbledirt", dirtSlider);
+    dirtSlider.setTextValueSuffix ("%");
+    dirtSlider.setNumDecimalPlacesToDisplay (0);
     intervalAttachment  = std::make_unique<ComboAttachment> (processor.apvts, "interval", intervalBox);
     quantizeAttachment  = std::make_unique<ButtonAttachment> (processor.apvts, "quantize", quantizeButton);
     autoAttachment      = std::make_unique<ButtonAttachment> (processor.apvts, "auto", autoButton);
@@ -346,6 +357,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     row (left, brakeLabel, brakeBox);
     row (left, wobbleLabel, wobbleBox);
     row (left, depthLabel, depthSlider);
+    row (left, dirtLabel, dirtSlider);
     quantizeButton.setBounds (left.removeFromTop (26));
 
     area.removeFromLeft (12);

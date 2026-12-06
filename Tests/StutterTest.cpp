@@ -531,7 +531,7 @@ void testBrake()
 // Wobble
 
 /** Runs the input through a wobble triggered at each of the given samples. */
-Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512)
+Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512, float dirt = 0.0f)
 {
     WobbleEngine wobble;
     wobble.prepare (2, testSampleRate);
@@ -549,7 +549,7 @@ Signal runWobble (const Signal& in, double length, float depth, std::vector<int>
 
         for (auto edge : triggers)
             if (start == edge)
-                wobble.trigger (length, depth);
+                wobble.trigger (length, depth, dirt);
 
         float* channels[] = { out[0].data() + start, out[1].data() + start };
         wobble.process (channels, 2, end - start);
@@ -605,6 +605,17 @@ void testWobble()
 
     check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096)),
            "block size makes no difference");
+
+    // Dirt: VHS character on top, over the same stretch.
+    const auto clean = runWobble (tone, 24000.0, 1.0f, { 10000 });
+    const auto dirty = runWobble (tone, 24000.0, 1.0f, { 10000 }, 512, 1.0f);
+    check (! sameSignal (clean, dirty, 0.01f), "Dirt changes the sound");
+    check (matches (dirty, 0, tone, 0, 0, 10001), "Dirt: still dry up to the wobble and seamless at its start");
+    check (matches (dirty, backAt, tone, backAt, 0, 60000 - backAt), "Dirt: dry again once it has played out");
+    check (largestStep (dirty, 0, 60000) < 0.08f && finite (dirty), "Dirt: no clicks");
+    check (runWobble (in, 24000.0, 0.0f, { 10000 }, 512, 1.0f) != in, "Dirt works without any pitch dip");
+    check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64, 1.0f), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096, 1.0f)),
+           "Dirt: block size makes no difference");
 }
 
 //==============================================================================
@@ -813,7 +824,8 @@ void testWobbleTriggers()
 
     SimpleStutterAudioProcessor shallow;
     setParam (shallow, "wobbledepth", 0.0f);
-    check (runProcessor (shallow, in, 512, { { 24000, 72, true }, { 24100, 72, false } }) == in, "Depth 0: no change");
+    setParam (shallow, "wobbledirt", 0.0f);
+    check (runProcessor (shallow, in, 512, { { 24000, 72, true }, { 24100, 72, false } }) == in, "Depth 0 and Dirt 0: no change");
 }
 
 void testProcessorBlockSizeIndependence()

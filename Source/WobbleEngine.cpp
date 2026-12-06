@@ -25,6 +25,9 @@ namespace
     constexpr double wowHz = 4.3;            // the main waver
     constexpr double flutterHz = 7.1;        // a faster, smaller one on top
     constexpr double brightHz = 6000.0;      // the low-pass at the bottom of the dip
+    constexpr double lowCutHz = 150.0;       // VHS: the lows a linear audio track never had
+    constexpr double dropoutsPerSecond = 2.5;
+    constexpr double dropoutSmoothSeconds = 0.003;
 }
 
 //==============================================================================
@@ -51,10 +54,14 @@ void WobbleEngine::reset()
     elapsed = 0;
     wetGain = 0.0;
     lowpass.fill (0.0f);
+    lowcut.fill (0.0f);
+    hiss.fill (0.0f);
+    dropGain = 1.0;
+    dropLeft = 0;
 }
 
 //==============================================================================
-void WobbleEngine::trigger (double lengthSamples, float depth)
+void WobbleEngine::trigger (double lengthSamples, float depth, float dirt)
 {
     if (state == State::idle)
     {
@@ -83,6 +90,7 @@ void WobbleEngine::trigger (double lengthSamples, float depth)
 
     length = newLength;
     amount = juce::jlimit (0.0f, 1.0f, depth);
+    dirtAmount = juce::jlimit (0.0f, 1.0f, dirt);
     state = State::wobbling;
 }
 
@@ -151,11 +159,37 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
                                          + 0.3 * std::sin (juce::MathConstants<double>::twoPi * phaseB));
         auto speed = 1.0 - maxDrop * shape * (0.55 + 0.45 * waver);
 
-        // Tone: duller and a little saturated at the bottom of the dip.
-        const auto cutoff = 20000.0 + (brightHz - 20000.0) * shape;
+        // Dirt: the VHS character, following the same envelope so it is absent at the edges.
+        const auto dirt = env * (double) dirtAmount;
+
+        // Tone: duller and a little saturated at the bottom of the dip, duller still with dirt.
+        const auto dullness = juce::jmax (shape, 0.8 * dirt);
+        const auto cutoff = 20000.0 + (brightHz - 20000.0) * dullness;
         const auto coeff = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (cutoff, rate * 0.45) / rate));
-        const auto saturation = 0.5f * (float) shape;   // blends in with the dip, so none at its edges
+        const auto lowCutCoeff = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * lowCutHz / rate));
+        const auto saturation = 0.5f * (float) shape;
+        const auto crunch = (float) dirt;
+        const auto drive = 1.0f + 5.0f * crunch;
+        const auto bias = 0.15f * crunch;                 // asymmetric, like a tired tape head
+        const auto biasOffset = std::tanh (drive * bias);
+        const auto hissLevel = 0.006f * crunch;           // about -45 dB
         const auto mix = (float) wetGain;
+
+        // Dropouts: now and then the tape lifts off the head and the level dips for a moment.
+        if (dirt > 0.0 && dropLeft == 0 && random.nextDouble() < dirt * dropoutsPerSecond / rate)
+            dropLeft = (int) (rate * (0.005 + 0.025 * random.nextDouble()));
+
+        const auto dropTarget = dropLeft > 0 ? 1.0 - 0.6 * dirt : 1.0;
+
+        if (dropLeft > 0)
+            --dropLeft;
+
+        dropGain += (dropTarget - dropGain) / juce::jmax (1.0, rate * dropoutSmoothSeconds);
+
+        if (std::abs (dropGain - 1.0) < 1.0e-5)
+            dropGain = 1.0;
+
+        const auto active = shape > 0.0 || dirt > 0.0 || dropGain < 1.0;
 
         for (int ch = 0; ch < numCh; ++ch)
         {
@@ -163,15 +197,31 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
             auto y = read (ch, readPos);
 
             auto& lp = lowpass[(size_t) ch];
+            auto& lc = lowcut[(size_t) ch];
 
-            if (shape > 0.0)
+            lc += lowCutCoeff * (y - lc);   // tracks the lows always, so cutting them never jumps
+
+            if (active)
             {
                 lp += coeff * (y - lp);
-                y = lp + (std::tanh (lp) - lp) * saturation;
+                y = lp - lc * crunch;
+                y += (std::tanh (y) - y) * saturation;
+
+                if (crunch > 0.0f)
+                {
+                    const auto crunched = (std::tanh (drive * (y + bias)) - biasOffset) / drive;
+                    y += (crunched - y) * crunch;
+
+                    auto& h = hiss[(size_t) ch];
+                    h += 0.35f * (random.nextFloat() * 2.0f - 1.0f - h);
+                    y += hissLevel * h;
+                }
+
+                y *= (float) dropGain;
             }
             else
             {
-                lp = y;   // untouched, so with no dip the tape is the input exactly
+                lp = y;   // untouched, so with no dip and no dirt the tape is the input exactly
             }
 
             data[ch][i] = dry + (y - dry) * mix;

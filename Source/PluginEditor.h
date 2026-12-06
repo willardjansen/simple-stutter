@@ -85,9 +85,9 @@ private:
     bool wobbling = false;
     PadRow pads;
 
-    juce::Label gridLabel, directionLabel, modeLabel, brakeLabel, wobbleLabel, depthLabel, intervalLabel;
+    juce::Label gridLabel, directionLabel, modeLabel, brakeLabel, wobbleLabel, depthLabel, dirtLabel, intervalLabel;
     juce::ComboBox gridBox, directionBox, modeBox, brakeBox, wobbleBox, intervalBox;
-    juce::Slider depthSlider;
+    juce::Slider depthSlider, dirtSlider;
     juce::ToggleButton quantizeButton { "Quantize start" };
     juce::ToggleButton autoButton { "Auto" };
 
@@ -95,7 +95,7 @@ private:
     juce::TooltipWindow tooltips { this };
 
     std::unique_ptr<ComboAttachment> gridAttachment, directionAttachment, modeAttachment, brakeAttachment, wobbleAttachment, intervalAttachment;
-    std::unique_ptr<SliderAttachment> depthAttachment;
+    std::unique_ptr<SliderAttachment> depthAttachment, dirtAttachment;
     std::unique_ptr<ButtonAttachment> quantizeAttachment, autoAttachment;
 
     juce::Rectangle<int> autoPanel;

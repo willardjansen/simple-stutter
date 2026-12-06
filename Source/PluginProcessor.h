@@ -41,7 +41,8 @@
 
     Wobble (the parameter, the WOBBLE button or note C4) makes the tape drag for a
     moment: everything sags slightly in pitch and warbles for the Wobble time, then
-    comes back. It fires once per press and plays out its length.
+    comes back, with Dirt adding VHS character. It fires once per press and plays out
+    its length.
 */
 class SimpleStutterAudioProcessor final : public juce::AudioProcessor
 {
@@ -166,6 +167,7 @@ private:
     std::atomic<float>* wobbleParam      = nullptr;
     std::atomic<float>* wobbleTimeParam  = nullptr;
     std::atomic<float>* wobbleDepthParam = nullptr;
+    std::atomic<float>* wobbleDirtParam  = nullptr;
 
     StutterEngine engine;
     BrakeEngine brake;

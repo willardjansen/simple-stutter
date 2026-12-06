@@ -25,7 +25,8 @@
 
     Triggering plays the input back slightly slower for the wobble length, with the
     speed wavering, so the sound sags a little in pitch and warbles, a touch duller and
-    saturated, then comes back up to speed. The sound keeps playing throughout; unlike
+    saturated, then comes back up to speed. Dirt adds VHS character on top for the same
+    stretch: a narrower band, crunchy asymmetric saturation, hiss and brief dropouts. The sound keeps playing throughout; unlike
     Brake it never stops.
 
     Like Brake it reads from a history of the input and only ever falls behind it: the
@@ -47,8 +48,9 @@ public:
     void prepare (int numChannels, double sampleRate);
     void reset();
 
-    /** Starts a wobble lasting lengthSamples. depth is 0 to 1. */
-    void trigger (double lengthSamples, float depth);
+    /** Starts a wobble lasting lengthSamples. depth (how far it sags) and dirt (how much
+        VHS character: narrow band, crunch, hiss, dropouts) are 0 to 1. */
+    void trigger (double lengthSamples, float depth, float dirt);
 
     /** Straight back to dry with no crossfade, for when nobody is listening. */
     void stop() noexcept                      { state = State::idle; }
@@ -75,6 +77,7 @@ private:
     State state = State::idle;
     double length = 1.0;
     float amount = 0.0f;                // depth, 0 to 1
+    float dirtAmount = 0.0f;            // VHS dirt, 0 to 1
     double readPos = 0.0;               // in written-sample time
     long long elapsed = 0;              // samples since triggering
     double wetGain = 0.0;               // crossfade from dry (0) to the tape (1)
@@ -84,4 +87,8 @@ private:
     juce::Random random { 0x5eed };   // fixed, so a render comes out the same every time
 
     std::array<float, maxChannels> lowpass {};
+    std::array<float, maxChannels> lowcut {};   // a low-pass at 150 Hz, subtracted to cut the lows
+    std::array<float, maxChannels> hiss {};
+    double dropGain = 1.0;              // smoothed level during a dropout
+    int dropLeft = 0;                   // samples left in the current dropout
 };
