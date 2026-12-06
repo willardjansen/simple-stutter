@@ -89,6 +89,7 @@ private:
     std::array<float, maxChannels> lowpass {};
     std::array<float, maxChannels> lowcut {};   // a low-pass at 150 Hz, subtracted to cut the lows
     std::array<float, maxChannels> hiss {};
+    std::array<float, maxChannels> level {};    // follows the sound, to set the hiss level
     double dropGain = 1.0;              // smoothed level during a dropout
     int dropLeft = 0;                   // samples left in the current dropout
 };

@@ -60,7 +60,7 @@ a little duller and saturated, for the **Wobble** time (250 ms to 2 s, default 7
 then comes back up to speed. **Depth** sets how far it sags: 100% is about two semitones
 at the bottom of the waver, the default 40% is subtle. **Dirt** adds VHS character for
 the same stretch: a narrower band (lows and highs cut), crunchy saturation, a little tape
-hiss and the odd brief dropout; 0% keeps the wobble clean, the default is 50%. Each press plays out the whole
+hiss that follows the level of the sound (soft notes, soft hiss) and the odd brief dropout; 0% keeps the wobble clean, the default is 50%. Each press plays out the whole
 wobble, so a short tap is enough; pressing again mid-wobble carries on from where the
 tape is.
 

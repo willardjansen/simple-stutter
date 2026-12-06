@@ -614,6 +614,13 @@ void testWobble()
     check (matches (dirty, backAt, tone, backAt, 0, 60000 - backAt), "Dirt: dry again once it has played out");
     check (largestStep (dirty, 0, 60000) < 0.08f && finite (dirty), "Dirt: no clicks");
     check (runWobble (in, 24000.0, 0.0f, { 10000 }, 512, 1.0f) != in, "Dirt works without any pitch dip");
+
+    // The hiss follows the level of the sound, so on silence there is none at all.
+    Signal silence;
+    silence[0].assign (60000, 0.0f);
+    silence[1].assign (60000, 0.0f);
+    check (silent (runWobble (silence, 24000.0, 1.0f, { 10000 }, 512, 1.0f), 0, 60000), "Dirt on silence: no hiss");
+
     check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64, 1.0f), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096, 1.0f)),
            "Dirt: block size makes no difference");
 }

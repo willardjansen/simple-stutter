@@ -28,6 +28,8 @@ namespace
     constexpr double lowCutHz = 150.0;       // VHS: the lows a linear audio track never had
     constexpr double dropoutsPerSecond = 2.5;
     constexpr double dropoutSmoothSeconds = 0.003;
+    constexpr float hissBelowSignal = 0.01f;  // hiss sits about 40 dB under the sound...
+    constexpr float hissCeiling = 0.006f;     // ...but never above about -45 dB
 }
 
 //==============================================================================
@@ -56,6 +58,7 @@ void WobbleEngine::reset()
     lowpass.fill (0.0f);
     lowcut.fill (0.0f);
     hiss.fill (0.0f);
+    level.fill (0.0f);
     dropGain = 1.0;
     dropLeft = 0;
 }
@@ -172,7 +175,8 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
         const auto drive = 1.0f + 5.0f * crunch;
         const auto bias = 0.15f * crunch;                 // asymmetric, like a tired tape head
         const auto biasOffset = std::tanh (drive * bias);
-        const auto hissLevel = 0.006f * crunch;           // about -45 dB
+        const auto levelAttack = (float) (1.0 - std::exp (-1.0 / (0.005 * rate)));
+        const auto levelRelease = (float) (1.0 - std::exp (-1.0 / (0.15 * rate)));
         const auto mix = (float) wetGain;
 
         // Dropouts: now and then the tape lifts off the head and the level dips for a moment.
@@ -212,9 +216,14 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
                     const auto crunched = (std::tanh (drive * (y + bias)) - biasOffset) / drive;
                     y += (crunched - y) * crunch;
 
+                    // The hiss follows how loud the sound is, so soft passages get soft hiss.
+                    auto& l = level[(size_t) ch];
+                    const auto a = std::abs (y);
+                    l += (a > l ? levelAttack : levelRelease) * (a - l);
+
                     auto& h = hiss[(size_t) ch];
                     h += 0.35f * (random.nextFloat() * 2.0f - 1.0f - h);
-                    y += hissLevel * h;
+                    y += juce::jmin (hissCeiling, hissBelowSignal * l) * crunch * h;
                 }
 
                 y *= (float) dropGain;
