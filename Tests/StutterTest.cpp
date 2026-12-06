@@ -531,10 +531,12 @@ void testBrake()
 // Wobble
 
 /** Runs the input through a wobble triggered at each of the given samples. */
-Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512, float dirt = 0.0f)
+Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512,
+                  float dirt = 0.0f, float bend = -1.0f)
 {
     WobbleEngine wobble;
     wobble.prepare (2, testSampleRate);
+    wobble.setBend (bend);
 
     Signal out = in;
     const auto total = (int) in[0].size();
@@ -623,6 +625,40 @@ void testWobble()
 
     check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64, 1.0f), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096, 1.0f)),
            "Dirt: block size makes no difference");
+
+    // Bend: +1 jitters up, 0 wavers around the true pitch. Pitch from zero crossings again.
+    const auto pitchIn = [] (const Signal& s, int from, int to)
+    {
+        auto n = 0;
+
+        for (auto i = (size_t) from + 1; i < (size_t) to; ++i)
+            if ((s[0][i - 1] < 0.0f) != (s[0][i] < 0.0f))
+                ++n;
+
+        return (float) n / (2.0f * 1000.0f * (float) (to - from) / (float) testSampleRate);
+    };
+
+    const auto up = runWobble (kHz, 24000.0, 1.0f, { 10000 }, 512, 0.0f, 1.0f);
+    const auto upPitch = pitchIn (up, 16000, 25000);
+    check (upPitch > 1.03f && upPitch < 1.13f, "Bend +100%: the pitch goes up (to " + juce::String (upPitch * 100.0f, 1) + "%)");
+    check (matches (up, 0, kHz, 0, 0, 10001), "Bend +100%: still seamless at the start");
+    check (matches (up, backAt, kHz, backAt, 0, 60000 - backAt), "Bend +100%: dry again once it has played out");
+
+    const auto upTone = runWobble (tone, 24000.0, 1.0f, { 10000 }, 512, 0.0f, 1.0f);
+    check (largestStep (upTone, 0, 60000) < 0.08f && finite (upTone), "Bend +100%: no clicks, splices included");
+
+    const auto middle = pitchIn (runWobble (kHz, 24000.0, 1.0f, { 10000 }, 512, 0.0f, 0.0f), 14000, 25000);
+    check (middle > 0.97f && middle < 1.03f, "Bend 0: wavers around the true pitch (" + juce::String (middle * 100.0f, 1) + "%)");
+
+    check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64, 1.0f, 1.0f), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096, 1.0f, 1.0f)),
+           "Bend +100%: block size makes no difference");
+
+    // A long sag at full depth falls further behind than the history holds: it splices
+    // forward and keeps sagging rather than giving up.
+    const std::vector<int> keepGoing { 5000, 60000, 115000 };
+    const auto longSag = runWobble (sine (200000, 1000.0), 96000.0, 1.0f, keepGoing);
+    check (pitchIn (longSag, 150000, 160000) < 0.96f && largestStep (runWobble (sine (200000, 220.0), 96000.0, 1.0f, keepGoing), 0, 200000) < 0.08f,
+           "a sag held for 4 s keeps sagging, splicing forward without a click");
 }
 
 //==============================================================================
@@ -835,6 +871,24 @@ void testWobbleTriggers()
     check (runProcessor (shallow, in, 512, { { 24000, 72, true }, { 24100, 72, false } }) == in, "Depth 0 and Dirt 0: no change");
 }
 
+void testWobbleBendLive()
+{
+    section ("Wobble Bend is live");
+
+    const auto in = noise (96000);
+    const auto runWith = [&in] (bool flip)
+    {
+        SimpleStutterAudioProcessor p;
+        return runProcessor (p, in, 512, { { 24000, 72, true }, { 24100, 72, false } },
+                             [&p, flip] (int block) { if (flip && block == 35840) setParam (p, "wobblebend", 100.0f); });
+    };
+
+    const auto steady = runWith (false);
+    const auto flipped = runWith (true);
+    check (matches (flipped, 0, steady, 0, 0, 35840), "the same until Bend moves");
+    check (! matches (flipped, 40000, steady, 40000, 0, 2000), "moving Bend mid-wobble changes it straight away");
+}
+
 void testProcessorBlockSizeIndependence()
 {
     section ("Processor block size independence");
@@ -971,6 +1025,7 @@ int main()
     testMidiNotes();
     testBrakeTriggers();
     testWobbleTriggers();
+    testWobbleBendLive();
     testProcessorBlockSizeIndependence();
     testStopEndsAuto();
     testBypassDropsTheSlice();

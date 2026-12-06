@@ -64,6 +64,12 @@ hiss that follows the level of the sound (soft notes, soft hiss) and the odd bri
 wobble, so a short tap is enough; pressing again mid-wobble carries on from where the
 tape is.
 
+**Bend** sets which way it goes, live, so you can drag it or automate it while it plays:
+all the way left (the default) it sags down, in the middle it wavers around the true pitch,
+and to the right it jitters up, faster and more irregular. To run faster than real time
+the tape needs audio behind it, so going up it jumps back 50 ms with a short crossfade
+whenever it runs out, like a tape splice.
+
 ## Building
 
 Windows, Visual Studio 2022, CMake:

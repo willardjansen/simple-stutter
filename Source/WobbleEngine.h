@@ -29,9 +29,13 @@
     stretch: a narrower band, crunchy asymmetric saturation, hiss and brief dropouts. The sound keeps playing throughout; unlike
     Brake it never stops.
 
-    Like Brake it reads from a history of the input and only ever falls behind it: the
-    speed never goes above 1, so it needs no look-ahead. The lag it built up is still
-    there when the wobble ends, so it crossfades back to the live input. Triggering
+    Bend turns it around: towards +1 it jitters up instead, the tape running fast.
+
+    Like Brake it reads from a history of the input and only ever behind it, so it needs
+    no look-ahead. Running fast eats into the lag, so when there is almost none left the
+    tape splices back 50 ms with a 10 ms crossfade, as a real tape edit would; sagging
+    too far behind splices forward. The lag is still there when the wobble ends, so it
+    crossfades back to the live input. Triggering
     again while it sounds carries on from where the tape is, without a jump.
 
     Not thread-safe: everything runs on the audio thread. prepare() allocates; nothing
@@ -52,6 +56,10 @@ public:
         VHS character: narrow band, crunch, hiss, dropouts) are 0 to 1. */
     void trigger (double lengthSamples, float depth, float dirt);
 
+    /** Which way it bends, -1 to 1, and can change at any time, mid-wobble too: -1 sags
+        down, 0 wavers around the true pitch, +1 jitters up. */
+    void setBend (float bend) noexcept;
+
     /** Straight back to dry with no crossfade, for when nobody is listening. */
     void stop() noexcept                      { state = State::idle; }
 
@@ -70,6 +78,9 @@ private:
     double rate = 48000.0;
     int historySize = 1;
     double maxLag = 1.0;
+    double minLag = 16.0;
+    double spliceJump = 2400.0;
+    int spliceLength = 480;
 
     juce::AudioBuffer<float> history;   // ring of the recent input
     long long written = 0;              // samples written so far; the newest is written - 1
@@ -92,4 +103,11 @@ private:
     std::array<float, maxChannels> level {};    // follows the sound, to set the hiss level
     double dropGain = 1.0;              // smoothed level during a dropout
     int dropLeft = 0;                   // samples left in the current dropout
+
+    double oldPos = 0.0;                // the head being faded out during a splice
+    int spliceLeft = 0;
+
+    double bendTarget = -1.0, bendNow = -1.0;
+    double jitter = 0.0, jitterTarget = 0.0;
+    int jitterLeft = 0;
 };

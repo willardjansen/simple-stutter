@@ -168,6 +168,7 @@ private:
     std::atomic<float>* wobbleTimeParam  = nullptr;
     std::atomic<float>* wobbleDepthParam = nullptr;
     std::atomic<float>* wobbleDirtParam  = nullptr;
+    std::atomic<float>* wobbleBendParam  = nullptr;
 
     StutterEngine engine;
     BrakeEngine brake;

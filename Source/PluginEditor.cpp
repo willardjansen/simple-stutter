@@ -217,6 +217,15 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
                            "tape hiss and the odd dropout. 0% is a clean wobble.");
     addAndMakeVisible (dirtSlider);
 
+    setUpCaption (bendLabel, "Bend");
+    bendSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    bendSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 20);
+    bendSlider.setColour (juce::Slider::trackColourId, accent);
+    bendSlider.setTooltip ("Which way WOBBLE bends, live while it plays: left sags down, the middle "
+                           "wavers around the pitch, right jitters up. Drag it or automate it.");
+    bendSlider.setDoubleClickReturnValue (true, -100.0);
+    addAndMakeVisible (bendSlider);
+
     quantizeButton.setTooltip ("Starts each slice on the grid line just passed, so a late "
                                "trigger still repeats in time. Off starts it exactly when triggered.");
     addAndMakeVisible (quantizeButton);
@@ -244,11 +253,12 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     dirtAttachment      = std::make_unique<SliderAttachment> (processor.apvts, "wobbledirt", dirtSlider);
     dirtSlider.setTextValueSuffix ("%");
     dirtSlider.setNumDecimalPlacesToDisplay (0);
+    bendAttachment      = std::make_unique<SliderAttachment> (processor.apvts, "wobblebend", bendSlider);
     intervalAttachment  = std::make_unique<ComboAttachment> (processor.apvts, "interval", intervalBox);
     quantizeAttachment  = std::make_unique<ButtonAttachment> (processor.apvts, "quantize", quantizeButton);
     autoAttachment      = std::make_unique<ButtonAttachment> (processor.apvts, "auto", autoButton);
 
-    setSize (940, 470);
+    setSize (940, 500);
     timerCallback();
     startTimerHz (30);
 }
@@ -358,6 +368,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     row (left, wobbleLabel, wobbleBox);
     row (left, depthLabel, depthSlider);
     row (left, dirtLabel, dirtSlider);
+    row (left, bendLabel, bendSlider);
     quantizeButton.setBounds (left.removeFromTop (26));
 
     area.removeFromLeft (12);

@@ -140,6 +140,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout SimpleStutterAudioProcessor:
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "wobbledirt", 1 }, "Wobble Dirt", percent(), 50.0f));
 
+    // -100 sags down (the original wobble), 0 wavers around the pitch, +100 jitters up.
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "wobblebend", 1 }, "Wobble Bend",
+        juce::NormalisableRange<float> (-100.0f, 100.0f, 1.0f), -100.0f));
+
     return layout;
 }
 
@@ -169,6 +174,7 @@ SimpleStutterAudioProcessor::SimpleStutterAudioProcessor()
     wobbleTimeParam  = apvts.getRawParameterValue ("wobbletime");
     wobbleDepthParam = apvts.getRawParameterValue ("wobbledepth");
     wobbleDirtParam  = apvts.getRawParameterValue ("wobbledirt");
+    wobbleBendParam  = apvts.getRawParameterValue ("wobblebend");
 }
 
 bool SimpleStutterAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -418,6 +424,9 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     // The Wobble parameter fires once each time it switches on; it plays out its length
     // whether or not it is still on.
     const auto wobbleOn = wobbleParam->load() > 0.5f;
+
+    // Bend applies live, mid-wobble too, so it can be dragged or automated while it plays.
+    wobble.setBend (wobbleBendParam->load() / 100.0f);
 
     if (wobbleOn && ! wobbleWasOn)
         triggerWobble();

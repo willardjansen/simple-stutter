@@ -30,6 +30,10 @@ namespace
     constexpr double dropoutSmoothSeconds = 0.003;
     constexpr float hissBelowSignal = 0.01f;  // hiss sits about 40 dB under the sound...
     constexpr float hissCeiling = 0.006f;     // ...but never above about -45 dB
+    constexpr double maxRise = 0.12;          // the highest jitter at Bend +100%: about two semitones up
+    constexpr double spliceSeconds = 0.05;    // how far back the tape jumps to find room to run fast
+    constexpr double spliceFadeSeconds = 0.01;
+    constexpr double bendSmoothSeconds = 0.02;
 }
 
 //==============================================================================
@@ -41,7 +45,13 @@ void WobbleEngine::prepare (int numChannels, double sampleRate)
     // The lag never exceeds maxLag: past it the speed stays at 1. Retriggering again and
     // again would otherwise keep falling further behind.
     maxLag = rate * maxLengthSeconds * maxDrop;
-    historySize = (int) std::ceil (maxLag) + 64;
+    spliceJump = rate * spliceSeconds;
+    spliceLength = juce::jmax (32, (int) (rate * spliceFadeSeconds));
+
+    // Running fast during a splice's crossfade eats into the lag; keep enough that neither
+    // head ever reaches the input.
+    minLag = spliceLength * (maxRise + maxDrop) + 16.0;
+    historySize = (int) std::ceil (maxLag + spliceLength * 2.0) + 64;
 
     history.setSize (channels, historySize);
     fadeStep = 1.0 / juce::jmax (32.0, rate * fadeSeconds);
@@ -61,6 +71,15 @@ void WobbleEngine::reset()
     level.fill (0.0f);
     dropGain = 1.0;
     dropLeft = 0;
+    spliceLeft = 0;
+    bendNow = bendTarget;
+    jitter = jitterTarget = 0.0;
+    jitterLeft = 0;
+}
+
+void WobbleEngine::setBend (float bend) noexcept
+{
+    bendTarget = juce::jlimit (-1.0, 1.0, (double) bend);
 }
 
 //==============================================================================
@@ -72,6 +91,8 @@ void WobbleEngine::trigger (double lengthSamples, float depth, float dirt)
         // itself and needs no crossfade.
         readPos = (double) written;
         wetGain = 1.0;
+        spliceLeft = 0;
+        bendNow = bendTarget;
     }
 
     const auto newLength = juce::jlimit (64.0, rate * maxLengthSeconds, lengthSamples);
@@ -156,11 +177,45 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
         const auto env = state == State::wobbling ? envelope() : 0.0;
         const auto shape = env * (double) amount;
 
-        // The waver: two sines summed into 0..1, so the dip moves between 55% and 100%
-        // of its depth and the speed never goes above 1.
+        // The waver: two sines summed into 0..1.
         const auto waver = 0.5 + 0.5 * (0.7 * std::sin (juce::MathConstants<double>::twoPi * phaseA)
                                          + 0.3 * std::sin (juce::MathConstants<double>::twoPi * phaseB));
-        auto speed = 1.0 - maxDrop * shape * (0.55 + 0.45 * waver);
+
+        // Bend, smoothed so dragging it never steps: -1 sags down, 0 wavers around the true
+        // pitch, +1 jitters up.
+        bendNow += (bendTarget - bendNow) / juce::jmax (1.0, rate * bendSmoothSeconds);
+        const auto down = juce::jmax (0.0, -bendNow);
+        const auto up = juce::jmax (0.0, bendNow);
+        const auto centre = 1.0 - std::abs (bendNow);
+
+        // The jitter: a random level held for 40 to 100 ms, smoothed over 4 ms.
+        if (up > 0.0)
+        {
+            if (--jitterLeft <= 0)
+            {
+                jitterTarget = random.nextDouble();
+                jitterLeft = (int) (rate * (0.04 + 0.06 * random.nextDouble()));
+            }
+
+            jitter += (jitterTarget - jitter) / juce::jmax (1.0, rate * 0.004);
+        }
+
+        const auto sag = down * maxDrop * (0.55 + 0.45 * waver);
+        const auto rise = up * maxRise * (0.4 + 0.6 * (0.3 * waver + 0.7 * jitter));
+        const auto sway = centre * maxDrop * 0.6 * (2.0 * waver - 1.0);
+        const auto speed = 1.0 + shape * (rise - sag + sway);
+
+        // The tape only ever reads behind the input. Running fast eats into the lag, so when
+        // it is nearly gone the tape splices back to find room; sagging too far behind
+        // splices forward. Either way the jump is crossfaded.
+        const auto lag = (double) written - 1.0 - readPos;
+
+        if (spliceLeft == 0 && ((lag < minLag && speed > 1.0) || lag > maxLag))
+        {
+            oldPos = readPos;
+            readPos += lag > maxLag ? spliceJump : -spliceJump;
+            spliceLeft = spliceLength;
+        }
 
         // Dirt: the VHS character, following the same envelope so it is absent at the edges.
         const auto dirt = env * (double) dirtAmount;
@@ -200,6 +255,14 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
             const auto dry = data[ch][i];
             auto y = read (ch, readPos);
 
+            if (spliceLeft > 0)
+            {
+                // Equal power: the two heads play different moments, so they don't add up.
+                const auto t = (float) spliceLeft / (float) spliceLength;
+                y = y * std::sin (juce::MathConstants<float>::halfPi * (1.0f - t))
+                    + read (ch, oldPos) * std::sin (juce::MathConstants<float>::halfPi * t);
+            }
+
             auto& lp = lowpass[(size_t) ch];
             auto& lc = lowcut[(size_t) ch];
 
@@ -237,11 +300,14 @@ void WobbleEngine::process (float* const* data, int numChannels, int numSamples)
         }
 
 
-        // The speed only falls, never rises past 1, so the read never passes the input.
-        if ((double) written - 1.0 - readPos >= maxLag)
-            speed = 1.0;
-
         readPos += speed;
+
+        if (spliceLeft > 0)
+        {
+            oldPos += speed;
+            --spliceLeft;
+        }
+
         phaseA += wowHz / rate;
         phaseB += flutterHz / rate;
         ++elapsed;

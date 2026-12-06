@@ -49,8 +49,9 @@ Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
 - **Brake reads only behind the input.** Its speed only falls, so it never needs
   look-ahead; the history ring is sized for half the longest brake. Note B3 (71) is the
   brake, and the Brake Time list is stored by index: add items only at the end.
-- **Wobble reads only behind the input too**: its speed never goes above 1, and its lag
-  is capped so endless retriggers can't outrun the history. Note C4 (72) wobbles, and the
+- **Wobble reads only behind the input too.** With Bend up it runs faster than 1, so it
+  splices back (crossfaded) before its lag runs out, and forward when the lag passes the
+  cap, so endless retriggers can't outrun the history. Never let a head pass the input. Note C4 (72) wobbles, and the
   Wobble Time list is stored by index: add items only at the end. It is one-shot: the
   parameter fires on its rising edge, not while held.
 - Ships as an `Fx` with an event input (NEEDS_MIDI_INPUT). It is a real audio effect,
