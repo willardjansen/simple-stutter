@@ -37,7 +37,8 @@ trigger it in one of these ways:
 
 C3 is 1 bar, C#3 1/2, D3 1/4, D#3 1/4T, E3 1/8, F3 1/8T, F#3 1/16, G3 1/16T, G#3 1/32,
 A3 1/32T, A#3 1/64. The pads in the plugin window show the same notes. Hold a note to
-stutter at that rate. **B3**, just above them, holds **BRAKE**.
+stutter at that rate. **B3**, just above them, holds **BRAKE**, and **C4** fires a
+**WOBBLE**.
 
 ### Cubase (tested) / Nuendo (untested)
 
@@ -71,6 +72,11 @@ Note Receiver device on the track in front of it.
 | **Pads** | Hold to repeat at that rate. Slide across them to change rate. |
 | **BRAKE** | Hold to slow everything to a stop, like a tape or turntable losing power. Let go to come back. Also the Brake automation, and note **B3**. |
 | **Brake** (time) | How long BRAKE takes to reach a standstill, from 1/16 to 2 bars. |
+| **WOBBLE** | One press plays a stretch of worn VCR tape: the sound keeps going but drags, warbles and goes a bit lo-fi, then recovers. Also the Wobble automation (fires when it turns on), and note **C4**. |
+| **Wobble** (time) | How long a wobble lasts, from 250 ms to 2 s. |
+| **Depth** | How far the tape drags off pitch. |
+| **Dirt** | VHS character during the wobble: thinner sound, crunch, hiss that follows the level, and short dropouts. |
+| **Bend** | Which way it goes, live and automatable: −100 sags down, 0 wavers around the pitch, +100 jitters up. Double-click to reset to −100. |
 | **Grid** | How long each repeat is when HOLD, Repeat or Auto triggers it. Changes take effect from the next repeat, so automating it smaller makes a roll. |
 | **Direction** | Forward, Reverse, or Alternate (every other repeat backwards). |
 | **Mode** | Insert replaces the track while repeating. Mix plays the repeats on top of it. |
