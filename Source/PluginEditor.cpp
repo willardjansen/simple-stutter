@@ -165,6 +165,16 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     brakeButton.onStateChange = [this] { momentaryChanged (brakeButton, braking, "brake"); };
     addAndMakeVisible (brakeButton);
 
+    wobbleButton.setTooltip ("Press for a moment of worn-out tape: the sound keeps playing but sags "
+                             "slightly in pitch and warbles for the Wobble time, then comes back. "
+                             "This is the Wobble parameter, and note "
+                             + noteName (SimpleStutterAudioProcessor::wobbleNote) + " does the same.");
+    wobbleButton.setColour (juce::TextButton::buttonColourId, padIdle);
+    wobbleButton.setColour (juce::TextButton::buttonOnColourId, accent);
+    wobbleButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    wobbleButton.onStateChange = [this] { momentaryChanged (wobbleButton, wobbling, "wobble"); };
+    addAndMakeVisible (wobbleButton);
+
     pads.setTooltip ("Hold a pad to repeat at that grid, and slide across them to change it. "
                      "MIDI notes do the same: route a MIDI track to Simple Stutter and play "
                      "the note shown on each pad.");
@@ -188,6 +198,17 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     setUpCombo (brakeBox, SimpleStutterAudioProcessor::getBrakeTimeNames(),
                 "How long BRAKE takes to slow to a standstill.");
 
+    setUpCaption (wobbleLabel, "Wobble");
+    setUpCombo (wobbleBox, SimpleStutterAudioProcessor::getWobbleTimeNames(),
+                "How long one WOBBLE lasts, from sagging down to back up to speed.");
+
+    setUpCaption (depthLabel, "Depth");
+    depthSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    depthSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 20);
+    depthSlider.setColour (juce::Slider::trackColourId, accent);
+    depthSlider.setTooltip ("How far WOBBLE sags and how much it warbles. 100% is about two semitones down.");
+    addAndMakeVisible (depthSlider);
+
     quantizeButton.setTooltip ("Starts each slice on the grid line just passed, so a late "
                                "trigger still repeats in time. Off starts it exactly when triggered.");
     addAndMakeVisible (quantizeButton);
@@ -208,11 +229,15 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     directionAttachment = std::make_unique<ComboAttachment> (processor.apvts, "direction", directionBox);
     modeAttachment      = std::make_unique<ComboAttachment> (processor.apvts, "mode", modeBox);
     brakeAttachment     = std::make_unique<ComboAttachment> (processor.apvts, "braketime", brakeBox);
+    wobbleAttachment    = std::make_unique<ComboAttachment> (processor.apvts, "wobbletime", wobbleBox);
+    depthAttachment     = std::make_unique<SliderAttachment> (processor.apvts, "wobbledepth", depthSlider);
+    depthSlider.setTextValueSuffix ("%");
+    depthSlider.setNumDecimalPlacesToDisplay (0);
     intervalAttachment  = std::make_unique<ComboAttachment> (processor.apvts, "interval", intervalBox);
     quantizeAttachment  = std::make_unique<ButtonAttachment> (processor.apvts, "quantize", quantizeButton);
     autoAttachment      = std::make_unique<ButtonAttachment> (processor.apvts, "auto", autoButton);
 
-    setSize (940, 400);
+    setSize (940, 470);
     timerCallback();
     startTimerHz (30);
 }
@@ -232,6 +257,12 @@ SimpleStutterAudioProcessorEditor::~SimpleStutterAudioProcessorEditor()
     {
         brakeButton.setState (juce::Button::buttonNormal);
         momentaryChanged (brakeButton, braking, "brake");
+    }
+
+    if (wobbling)
+    {
+        wobbleButton.setState (juce::Button::buttonNormal);
+        momentaryChanged (wobbleButton, wobbling, "wobble");
     }
 }
 
@@ -291,6 +322,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     auto top = area.removeFromTop (96);
     holdButton.setBounds (top.removeFromLeft (110).reduced (3));
     top.removeFromLeft (8);
+    wobbleButton.setBounds (top.removeFromRight (110).reduced (3));
     brakeButton.setBounds (top.removeFromRight (110).reduced (3));
     top.removeFromRight (8);
     pads.setBounds (top);
@@ -298,7 +330,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     area.removeFromTop (14);
 
     // Left: the slice settings.
-    auto left = area.removeFromLeft (150);
+    auto left = area.removeFromLeft (190);
 
     const auto row = [] (juce::Rectangle<int>& column, juce::Label& label, juce::Component& control)
     {
@@ -312,6 +344,8 @@ void SimpleStutterAudioProcessorEditor::resized()
     row (left, directionLabel, directionBox);
     row (left, modeLabel, modeBox);
     row (left, brakeLabel, brakeBox);
+    row (left, wobbleLabel, wobbleBox);
+    row (left, depthLabel, depthSlider);
     quantizeButton.setBounds (left.removeFromTop (26));
 
     area.removeFromLeft (12);
@@ -353,6 +387,7 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
     // Lit when Repeat is on from automation too, not only while clicked.
     holdButton.setToggleState (repeatOn || holding, juce::dontSendNotification);
     brakeButton.setToggleState (s.braking || braking, juce::dontSendNotification);
+    wobbleButton.setToggleState (s.wobbling || wobbling, juce::dontSendNotification);
     pads.setLit (s.gridIndex, s.sounding);
 
     const auto autoOn = processor.apvts.getRawParameterValue ("auto")->load() > 0.5f;
@@ -369,6 +404,8 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
         text = "Stopped. Let go of BRAKE to come back.";
     else if (s.braking)
         text = "Braking";
+    else if (s.wobbling)
+        text = "Wobbling";
     else if (s.sounding)
         text = "Repeating " + grid + (s.repeat == 0 ? juce::String (", capturing the slice")
                                                     : ", repeat " + juce::String (s.repeat));
@@ -378,7 +415,8 @@ void SimpleStutterAudioProcessorEditor::timerCallback()
         text = "Hold HOLD or a pad, automate Repeat, or play MIDI notes "
                + noteName (SimpleStutterAudioProcessor::firstTriggerNote) + " to "
                + noteName (SimpleStutterAudioProcessor::firstTriggerNote + SimpleStutterAudioProcessor::numGrids - 1)
-               + ". " + noteName (SimpleStutterAudioProcessor::brakeNote) + " brakes.";
+               + ". " + noteName (SimpleStutterAudioProcessor::brakeNote) + " brakes, "
+               + noteName (SimpleStutterAudioProcessor::wobbleNote) + " wobbles.";
 
     status.setText (text, juce::dontSendNotification);
 }

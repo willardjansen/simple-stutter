@@ -49,6 +49,10 @@ Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
 - **Brake reads only behind the input.** Its speed only falls, so it never needs
   look-ahead; the history ring is sized for half the longest brake. Note B3 (71) is the
   brake, and the Brake Time list is stored by index: add items only at the end.
+- **Wobble reads only behind the input too**: its speed never goes above 1, and its lag
+  is capped so endless retriggers can't outrun the history. Note C4 (72) wobbles, and the
+  Wobble Time list is stored by index: add items only at the end. It is one-shot: the
+  parameter fires on its rising edge, not while held.
 - Ships as an `Fx` with an event input (NEEDS_MIDI_INPUT). It is a real audio effect,
   unlike the MIDI-generating Simple plugins, which ship as Instruments.
 - Ships as VST3 and CLAP. The CLAP (clap-juce-extensions, pinned in `CMakeLists.txt`) is for Bitwig, which drops the CCs and pitch bend a JUCE VST3 sends out. Never change its `CLAP_ID`: it is stored in users' projects. Cubase and Live do not load CLAP, so keep the VST3.

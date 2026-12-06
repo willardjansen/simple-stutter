@@ -48,6 +48,18 @@ double SimpleStutterAudioProcessor::quartersForBrakeTime (int index, double barQ
     return i == 4 ? barQuarters : i == 5 ? 2.0 * barQuarters : quarters[i];
 }
 
+juce::StringArray SimpleStutterAudioProcessor::getWobbleTimeNames()
+{
+    // Stored by index in users' projects. Add items only at the end.
+    return { "250 ms", "500 ms", "750 ms", "1 s", "1.5 s", "2 s" };
+}
+
+double SimpleStutterAudioProcessor::secondsForWobbleTime (int index) noexcept
+{
+    static constexpr double seconds[] = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
+    return seconds[juce::jlimit (0, (int) std::size (seconds) - 1, index)];
+}
+
 juce::StringArray SimpleStutterAudioProcessor::getIntervalNames()
 {
     return { "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
@@ -116,6 +128,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout SimpleStutterAudioProcessor:
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "braketime", 1 }, "Brake Time", getBrakeTimeNames(), 3));   // 1/2
 
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "wobble", 1 }, "Wobble", false));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "wobbletime", 1 }, "Wobble Time", getWobbleTimeNames(), 2));   // 750 ms
+
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "wobbledepth", 1 }, "Wobble Depth", percent(), 40.0f));
+
     return layout;
 }
 
@@ -141,6 +162,9 @@ SimpleStutterAudioProcessor::SimpleStutterAudioProcessor()
     chanceParam    = apvts.getRawParameterValue ("chance");
     brakeParam     = apvts.getRawParameterValue ("brake");
     brakeTimeParam = apvts.getRawParameterValue ("braketime");
+    wobbleParam      = apvts.getRawParameterValue ("wobble");
+    wobbleTimeParam  = apvts.getRawParameterValue ("wobbletime");
+    wobbleDepthParam = apvts.getRawParameterValue ("wobbledepth");
 }
 
 bool SimpleStutterAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -154,6 +178,7 @@ void SimpleStutterAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (getTotalNumOutputChannels(), (int) std::ceil (sampleRate * maxSliceSeconds));
     brake.prepare (getTotalNumOutputChannels(), (int) std::ceil (sampleRate * maxSliceSeconds));
+    wobble.prepare (getTotalNumOutputChannels(), sampleRate);
     reset();
 }
 
@@ -163,6 +188,8 @@ void SimpleStutterAudioProcessor::reset()
     numHeld = 0;
     brake.reset();
     brakeHeld = false;
+    wobble.reset();
+    wobbleWasOn = false;
     autoActive = false;
     autoWindow = -1;
     lastRolledWindow = std::numeric_limits<long long>::min();
@@ -309,6 +336,12 @@ void SimpleStutterAudioProcessor::updateBrake (const Transport& t)
     }
 }
 
+void SimpleStutterAudioProcessor::triggerWobble()
+{
+    wobble.trigger (secondsForWobbleTime ((int) wobbleTimeParam->load()) * getSampleRate(),
+                    wobbleDepthParam->load() / 100.0f);
+}
+
 //==============================================================================
 void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
@@ -371,11 +404,21 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
         engine.process (channels.data(), numChannels, sample - done, makeSettings (t));
         brake.process (channels.data(), numChannels, sample - done);
+        wobble.process (channels.data(), numChannels, sample - done);
         done = sample;
     };
 
     updateTrigger (t, 0, false);
     updateBrake (t);
+
+    // The Wobble parameter fires once each time it switches on; it plays out its length
+    // whether or not it is still on.
+    const auto wobbleOn = wobbleParam->load() > 0.5f;
+
+    if (wobbleOn && ! wobbleWasOn)
+        triggerWobble();
+
+    wobbleWasOn = wobbleOn;
 
     auto edge = 0;
     auto event = midi.begin();
@@ -414,6 +457,14 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             const auto m = meta.getMessage();
             processTo (juce::jlimit (0, numSamples, meta.samplePosition));
 
+            if (m.isNoteOnOrOff() && m.getNoteNumber() == wobbleNote)
+            {
+                if (m.isNoteOn())
+                    triggerWobble();
+
+                continue;
+            }
+
             if (m.isNoteOnOrOff() && m.getNoteNumber() == brakeNote)
             {
                 brakeHeld = m.isNoteOn();
@@ -450,6 +501,7 @@ void SimpleStutterAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     statusPlaying.store (t.playing);
     statusBraking.store (brake.isEngaged());
     statusStopped.store (brake.isStopped());
+    statusWobbling.store (wobble.isSounding());
 }
 
 void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -460,6 +512,8 @@ void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>
     numHeld = 0;
     brake.stop();
     brakeHeld = false;
+    wobble.stop();
+    wobbleWasOn = wobbleParam->load() > 0.5f;
     autoActive = false;
     wasPlaying = false;
     midi.clear();
@@ -470,6 +524,7 @@ void SimpleStutterAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>
     statusSounding.store (false);
     statusBraking.store (false);
     statusStopped.store (false);
+    statusWobbling.store (false);
 }
 
 //==============================================================================
@@ -482,6 +537,7 @@ SimpleStutterAudioProcessor::Status SimpleStutterAudioProcessor::getStatus() con
     s.playing = statusPlaying.load();
     s.braking = statusBraking.load();
     s.stopped = statusStopped.load();
+    s.wobbling = statusWobbling.load();
     return s;
 }
 

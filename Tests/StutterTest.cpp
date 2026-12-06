@@ -24,6 +24,7 @@
 */
 
 #include "../Source/BrakeEngine.h"
+#include "../Source/WobbleEngine.h"
 #include "../Source/PluginProcessor.h"
 #include "../Source/StutterEngine.h"
 
@@ -527,6 +528,86 @@ void testBrake()
 }
 
 //==============================================================================
+// Wobble
+
+/** Runs the input through a wobble triggered at each of the given samples. */
+Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512)
+{
+    WobbleEngine wobble;
+    wobble.prepare (2, testSampleRate);
+
+    Signal out = in;
+    const auto total = (int) in[0].size();
+
+    for (int start = 0; start < total;)
+    {
+        auto end = juce::jmin (total, start + blockSize);
+
+        for (auto edge : triggers)
+            if (edge > start && edge < end)
+                end = edge;
+
+        for (auto edge : triggers)
+            if (start == edge)
+                wobble.trigger (length, depth);
+
+        float* channels[] = { out[0].data() + start, out[1].data() + start };
+        wobble.process (channels, 2, end - start);
+        start = end;
+    }
+
+    return out;
+}
+
+void testWobble()
+{
+    section ("Wobble");
+
+    const auto in = noise (60000);
+    check (runWobble (in, 24000.0, 1.0f, {}) == in, "idle is transparent");
+    check (runWobble (in, 24000.0, 0.0f, { 10000 }) == in, "Depth 0 is transparent");
+
+    // 24000 samples is half a second. The ramp shows where the tape is.
+    const auto r = ramp (60000);
+    const auto out = runWobble (r, 24000.0, 1.0f, { 10000 });
+
+    check (matches (out, 0, r, 0, 0, 10001), "dry up to the wobble, and its first sample is the input itself");
+
+    // In the middle of the dip a 1 kHz tone comes out lower: count its zero crossings.
+    // The dip is 6% to 11% at full depth, so the pitch sits between 89% and 94%.
+    const auto kHz = sine (60000, 1000.0);
+    const auto dipped = runWobble (kHz, 24000.0, 1.0f, { 10000 });
+    auto crossings = 0;
+
+    for (size_t i = 16001; i < 25000; ++i)
+        if ((dipped[0][i - 1] < 0.0f) != (dipped[0][i] < 0.0f))
+            ++crossings;
+
+    const auto pitch = (float) crossings / (2.0f * 1000.0f * 9000.0f / (float) testSampleRate);
+    check (pitch > 0.87f && pitch < 0.96f, "in the dip the pitch sags (to " + juce::String (pitch * 100.0f, 1) + "%), the sound keeps playing");
+
+    const auto backAt = 10000 + 24000 + 2000;   // the end plus the 40 ms crossfade
+    check (matches (out, backAt, r, backAt, 0, 60000 - backAt), "dry again once it has played out");
+
+    // A 220 Hz sine moves at most 0.029 per sample; a click is a jump the size of the signal.
+    const auto tone = sine (60000, 220.0);
+    check (largestStep (runWobble (tone, 24000.0, 1.0f, { 10000 }), 0, 60000) < 0.08f, "no clicks");
+    check (largestStep (runWobble (tone, 24000.0, 1.0f, { 10000, 22000, 33500 }), 0, 60000) < 0.08f,
+           "no clicks retriggering mid-wobble and while fading back");
+
+    // Retriggering again and again never falls further behind than the history holds.
+    std::vector<int> many;
+
+    for (int t = 1000; t < 300000; t += 6000)
+        many.push_back (t);
+
+    check (finite (runWobble (noise (310000), 96000.0, 1.0f, many)), "endless retriggers stay finite");
+
+    check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64), runWobble (in, 24000.0, 1.0f, { 10000 }, 4096)),
+           "block size makes no difference");
+}
+
+//==============================================================================
 // Processor harness
 
 struct FakeHead final : juce::AudioPlayHead
@@ -710,6 +791,31 @@ void testBrakeTriggers()
     check (! silent (sixteenthBrake, 24000, 29000) && silent (sixteenthBrake, 30000, 72000), "Brake time 1/16 stops in 6000 samples");
 }
 
+void testWobbleTriggers()
+{
+    section ("Wobble triggers");
+
+    const auto in = noise (144000);
+
+    // C4 wobbles for the default 750 ms: 36000 samples, then a 40 ms crossfade.
+    SimpleStutterAudioProcessor p;
+    const auto out = runProcessor (p, in, 512, { { 24000, 72, true }, { 24100, 72, false } });
+
+    check (matches (out, 0, in, 0, 0, 24001), "C4: dry up to the note, then seamless");
+    check (! matches (out, 30000, in, 30000, 0, 1000), "wobbling after the note, though the note is long gone");
+    check (matches (out, 24000 + 36000 + 2000, in, 24000 + 36000 + 2000, 0, 20000), "dry once it has played out");
+
+    SimpleStutterAudioProcessor q;
+    const auto byParam = runProcessor (q, in, 512, {}, [&q] (int block) { if (block == 24064) setParam (q, "wobble", 1.0f); });
+    check (matches (byParam, 0, in, 0, 0, 24064) && ! matches (byParam, 30000, in, 30000, 0, 1000),
+           "the Wobble parameter fires it too");
+    check (matches (byParam, 100000, in, 100000, 0, 20000), "and plays out once, though the parameter stays on");
+
+    SimpleStutterAudioProcessor shallow;
+    setParam (shallow, "wobbledepth", 0.0f);
+    check (runProcessor (shallow, in, 512, { { 24000, 72, true }, { 24100, 72, false } }) == in, "Depth 0: no change");
+}
+
 void testProcessorBlockSizeIndependence()
 {
     section ("Processor block size independence");
@@ -839,11 +945,13 @@ int main()
     testBlockSizeIndependence();
     testLongStutter();
     testBrake();
+    testWobble();
 
     testRepeatParameterSnapsToGrid();
     testAutoWindows();
     testMidiNotes();
     testBrakeTriggers();
+    testWobbleTriggers();
     testProcessorBlockSizeIndependence();
     testStopEndsAuto();
     testBypassDropsTheSlice();

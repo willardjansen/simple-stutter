@@ -97,6 +97,7 @@ clap_juce_extensions_plugin(TARGET SimpleStutter
 
 set(STUTTER_SOURCES
     Source/BrakeEngine.cpp
+    Source/WobbleEngine.cpp
     Source/StutterEngine.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)

@@ -17,6 +17,7 @@
 #pragma once
 
 #include "BrakeEngine.h"
+#include "WobbleEngine.h"
 #include "StutterEngine.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -37,6 +38,10 @@
 
     Brake (the parameter, the BRAKE button or note B3) slows whatever comes out to a
     standstill, stutter included, and holds it there until let go.
+
+    Wobble (the parameter, the WOBBLE button or note C4) makes the tape drag for a
+    moment: everything sags slightly in pitch and warbles for the Wobble time, then
+    comes back. It fires once per press and plays out its length.
 */
 class SimpleStutterAudioProcessor final : public juce::AudioProcessor
 {
@@ -44,6 +49,7 @@ public:
     static constexpr double maxSliceSeconds = 8.0;   // one 4/4 bar at 30 BPM
     static constexpr int firstTriggerNote = 60;       // C3 in Cubase and Live
     static constexpr int brakeNote = 71;              // B3, just above the grid notes
+    static constexpr int wobbleNote = 72;             // C4, just above the brake
 
     static juce::StringArray getGridNames();
     static double quartersForGrid (int gridIndex, double barQuarters) noexcept;
@@ -51,6 +57,8 @@ public:
     static double quartersForInterval (int intervalIndex) noexcept;
     static juce::StringArray getBrakeTimeNames();
     static double quartersForBrakeTime (int index, double barQuarters) noexcept;
+    static juce::StringArray getWobbleTimeNames();
+    static double secondsForWobbleTime (int index) noexcept;
     static constexpr int numGrids = 11;               // getGridNames().size()
 
     //==============================================================================
@@ -100,6 +108,7 @@ public:
         int gridIndex = 0;    // the grid in use, which a note or pad may be overriding
         bool braking = false;   // the brake is held
         bool stopped = false;   // and has slowed all the way down
+        bool wobbling = false;  // a wobble is playing out
         bool playing = false;
     };
 
@@ -135,6 +144,7 @@ private:
     void noteOff (int note);
     void updateTrigger (const Transport&, int sampleInBlock, bool exact);
     void updateBrake (const Transport&);
+    void triggerWobble();
 
     //==============================================================================
     std::atomic<float>* repeatParam    = nullptr;
@@ -153,10 +163,15 @@ private:
     std::atomic<float>* chanceParam    = nullptr;
     std::atomic<float>* brakeParam     = nullptr;
     std::atomic<float>* brakeTimeParam = nullptr;
+    std::atomic<float>* wobbleParam      = nullptr;
+    std::atomic<float>* wobbleTimeParam  = nullptr;
+    std::atomic<float>* wobbleDepthParam = nullptr;
 
     StutterEngine engine;
     BrakeEngine brake;
     bool brakeHeld = false;   // note B3
+    WobbleEngine wobble;
+    bool wobbleWasOn = false;  // the Wobble parameter, to fire on its rising edge
 
     // Held trigger notes, newest last. The newest one picks the grid.
     std::array<int, 16> held {};
@@ -181,6 +196,7 @@ private:
     std::atomic<bool> statusPlaying { false };
     std::atomic<bool> statusBraking { false };
     std::atomic<bool> statusStopped { false };
+    std::atomic<bool> statusWobbling { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SimpleStutterAudioProcessor)
 };

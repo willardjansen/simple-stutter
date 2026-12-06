@@ -52,6 +52,16 @@ everything coming out of the plugin, repeats included, slows to a standstill ove
 stays stopped until you let go, then comes straight back in. The start is seamless and
 it adds no latency.
 
+### Wobble
+
+A worn VCR tape dragging for a moment. Press **WOBBLE** (or draw the Wobble automation,
+or play note **C4**) and the sound keeps playing but sags slightly in pitch and warbles,
+a little duller and saturated, for the **Wobble** time (250 ms to 2 s, default 750 ms),
+then comes back up to speed. **Depth** sets how far it sags: 100% is about two semitones
+at the bottom of the waver, the default 40% is subtle. Each press plays out the whole
+wobble, so a short tap is enough; pressing again mid-wobble carries on from where the
+tape is.
+
 ## Building
 
 Windows, Visual Studio 2022, CMake:
@@ -65,7 +75,7 @@ fetched. No JUCE patch is needed.
 
 ## Status
 
-The engine, all four triggers, Brake and the editor are done, with headless checks for each.
+The engine, all four triggers, Brake, Wobble and the editor are done, with headless checks for each.
 Tested in Cubase; Ableton Live and Bitwig are untested.
 
 ## Licence
