@@ -58,9 +58,20 @@ A worn VCR tape dragging for a moment. Press **WOBBLE** (or draw the Wobble auto
 or play note **C4**) and the sound keeps playing but sags slightly in pitch and warbles,
 a little duller and saturated, for the **Wobble** time (250 ms to 2 s, default 750 ms),
 then comes back up to speed. **Depth** sets how far it sags: 100% is about two semitones
-at the bottom of the waver, the default 40% is subtle. **Dirt** adds VHS character for
-the same stretch: a narrower band (lows and highs cut), crunchy saturation, a little tape
-hiss that follows the level of the sound (soft notes, soft hiss) and the odd brief dropout; 0% keeps the wobble clean, the default is 50%. Each press plays out the whole
+at the bottom of the waver, the default 40% is subtle. The waver never settles into a
+steady LFO: its rates and a slow drift wander, as a worn transport does. **Dirt** adds the
+character of the **Source** for the same stretch: a narrower "futz" band with a small
+speaker's resonance, crunchy saturation, hiss, ticks and the odd brief dropout; 0% keeps the
+wobble clean, the default is 50%. All of that noise follows the level of the sound, so
+soft notes get soft noise and silence gets none.
+
+| Source | Sounds like |
+| --- | --- |
+| VHS (default) | A home VCR: roughly 110 Hz to 9 kHz, a light 1.8 kHz bump, PAL head-switching buzz, low motor rumble, the odd pop. |
+| Camcorder | A tiny mic and speaker: 300 Hz to 5.5 kHz with a honky 2.2 kHz bump, more crunch and hiss, motor rumble, more dropouts. |
+| Wire | A 1920s wire recording: 400 Hz to 3.2 kHz, dense crackle and extra flutter, but still clear. |
+
+Each press plays out the whole
 wobble, so a short tap is enough; pressing again mid-wobble carries on from where the
 tape is.
 

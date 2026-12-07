@@ -532,7 +532,7 @@ void testBrake()
 
 /** Runs the input through a wobble triggered at each of the given samples. */
 Signal runWobble (const Signal& in, double length, float depth, std::vector<int> triggers, int blockSize = 512,
-                  float dirt = 0.0f, float bend = -1.0f)
+                  float dirt = 0.0f, float bend = -1.0f, int source = WobbleEngine::vhs)
 {
     WobbleEngine wobble;
     wobble.prepare (2, testSampleRate);
@@ -551,7 +551,7 @@ Signal runWobble (const Signal& in, double length, float depth, std::vector<int>
 
         for (auto edge : triggers)
             if (start == edge)
-                wobble.trigger (length, depth, dirt);
+                wobble.trigger (length, depth, dirt, source);
 
         float* channels[] = { out[0].data() + start, out[1].data() + start };
         wobble.process (channels, 2, end - start);
@@ -559,6 +559,84 @@ Signal runWobble (const Signal& in, double length, float depth, std::vector<int>
     }
 
     return out;
+}
+
+/** RMS of channel 0 over [from, to). */
+float rmsOf (const Signal& s, int from, int to)
+{
+    double sum = 0.0;
+
+    for (auto i = (size_t) from; i < (size_t) to; ++i)
+        sum += (double) s[0][i] * s[0][i];
+
+    return (float) std::sqrt (sum / (double) (to - from));
+}
+
+void testWobbleSources()
+{
+    section ("Wobble sources");
+
+    const juce::StringArray names { "VHS", "Camcorder", "Wire" };
+    const auto tone = sine (60000, 220.0);
+    const auto in = noise (60000);
+    const auto backAt = 10000 + 24000 + 2000;
+
+    Signal silence;
+    silence[0].assign (60000, 0.0f);
+    silence[1].assign (60000, 0.0f);
+
+    for (int source = 0; source < WobbleEngine::numSources; ++source)
+    {
+        const auto& name = names[source];
+        const auto dirty = runWobble (tone, 24000.0, 1.0f, { 10000 }, 512, 1.0f, -1.0f, source);
+
+        check (matches (dirty, 0, tone, 0, 0, 10001), name + ": dry up to the wobble and seamless at its start");
+        check (matches (dirty, backAt, tone, backAt, 0, 60000 - backAt), name + ": dry again once it has played out");
+        check (largestStep (dirty, 0, 60000) < 0.08f && finite (dirty), name + ": no clicks (ticks included)");
+        check (silent (runWobble (silence, 24000.0, 1.0f, { 10000 }, 512, 1.0f, -1.0f, source), 0, 60000),
+               name + ": silence stays silent, no hiss, buzz or crackle");
+        check (sameSignal (runWobble (in, 24000.0, 1.0f, { 10000 }, 64, 1.0f, -1.0f, source),
+                           runWobble (in, 24000.0, 1.0f, { 10000 }, 4096, 1.0f, -1.0f, source)),
+               name + ": block size makes no difference");
+        check (runWobble (in, 24000.0, 0.0f, { 10000 }, 512, 0.0f, -1.0f, source) == in, name + ": Depth 0 and Dirt 0 is transparent");
+    }
+
+    // The futz band: in the hold of the wobble, how much of a tone gets through.
+    const auto through = [] (double hz, int source)
+    {
+        const auto t = sine (60000, hz);
+        return rmsOf (runWobble (t, 24000.0, 0.0f, { 10000 }, 512, 1.0f, -1.0f, source), 16000, 24000)
+               / rmsOf (t, 16000, 24000);
+    };
+
+    const auto vhsHigh = through (7000.0, WobbleEngine::vhs), wireHigh = through (7000.0, WobbleEngine::wire);
+    check (wireHigh < 0.5f * vhsHigh, "Wire cuts the highs far more than VHS (7 kHz: "
+           + juce::String (wireHigh, 2) + " vs " + juce::String (vhsHigh, 2) + ")");
+
+    const auto vhsLow = through (150.0, WobbleEngine::vhs), camLow = through (150.0, WobbleEngine::camcorder);
+    check (camLow < 0.7f * vhsLow, "Camcorder cuts the lows more than VHS (150 Hz: "
+           + juce::String (camLow, 2) + " vs " + juce::String (vhsLow, 2) + ")");
+
+    // Against 600 Hz on the same source, so the crunch's level loss cancels out.
+    const auto camBump = through (2200.0, WobbleEngine::camcorder) / through (600.0, WobbleEngine::camcorder);
+    check (camBump > 1.15f, "Camcorder's small-speaker bump lifts 2.2 kHz over 600 Hz (" + juce::String (camBump, 2) + "x)");
+
+    check (! sameSignal (runWobble (tone, 24000.0, 1.0f, { 10000 }, 512, 1.0f, -1.0f, WobbleEngine::vhs),
+                         runWobble (tone, 24000.0, 1.0f, { 10000 }, 512, 1.0f, -1.0f, WobbleEngine::wire), 0.01f),
+           "the sources sound different");
+
+    // A source change mid-wobble glides rather than steps.
+    WobbleEngine wobble;
+    wobble.prepare (2, testSampleRate);
+    wobble.setBend (-1.0f);
+    Signal out = tone;
+    float* a[] = { out[0].data(), out[1].data() };
+    wobble.trigger (24000.0, 1.0f, 1.0f, WobbleEngine::vhs);
+    wobble.process (a, 2, 15000);
+    wobble.trigger (24000.0, 1.0f, 1.0f, WobbleEngine::wire);
+    float* b[] = { out[0].data() + 15000, out[1].data() + 15000 };
+    wobble.process (b, 2, 45000);
+    check (largestStep (out, 0, 60000) < 0.08f, "switching source mid-wobble: no click");
 }
 
 void testWobble()
@@ -869,6 +947,12 @@ void testWobbleTriggers()
     setParam (shallow, "wobbledepth", 0.0f);
     setParam (shallow, "wobbledirt", 0.0f);
     check (runProcessor (shallow, in, 512, { { 24000, 72, true }, { 24100, 72, false } }) == in, "Depth 0 and Dirt 0: no change");
+
+    SimpleStutterAudioProcessor vhs, wire;
+    setParam (wire, "wobblesource", 2.0f);
+    const std::vector<Note> c4 { { 24000, 72, true }, { 24100, 72, false } };
+    check (! matches (runProcessor (vhs, in, 512, c4), 30000, runProcessor (wire, in, 512, c4), 30000, 0, 2000),
+           "the Wobble Source parameter changes the sound");
 }
 
 void testWobbleBendLive()
@@ -1019,6 +1103,7 @@ int main()
     testLongStutter();
     testBrake();
     testWobble();
+    testWobbleSources();
 
     testRepeatParameterSnapsToGrid();
     testAutoWindows();

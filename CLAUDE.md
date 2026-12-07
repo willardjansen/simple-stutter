@@ -52,8 +52,9 @@ Releases follow the other Simple plugins: bump `project(... VERSION ...)`, write
 - **Wobble reads only behind the input too.** With Bend up it runs faster than 1, so it
   splices back (crossfaded) before its lag runs out, and forward when the lag passes the
   cap, so endless retriggers can't outrun the history. Never let a head pass the input. Note C4 (72) wobbles, and the
-  Wobble Time list is stored by index: add items only at the end. It is one-shot: the
-  parameter fires on its rising edge, not while held.
+  Wobble Time and Wobble Source lists are stored by index: add items only at the end. It is one-shot: the
+  parameter fires on its rising edge, not while held. Dirt's noise (hiss, ticks, buzz, rumble) all follows the
+  level of the sound, so silence stays silent; the source flutter only ever slows the tape.
 - Ships as an `Fx` with an event input (NEEDS_MIDI_INPUT). It is a real audio effect,
   unlike the MIDI-generating Simple plugins, which ship as Instruments.
 - Ships as VST3 and CLAP. The CLAP (clap-juce-extensions, pinned in `CMakeLists.txt`) is for Bitwig, which drops the CCs and pitch bend a JUCE VST3 sends out. Never change its `CLAP_ID`: it is stored in users' projects. Cubase and Live do not load CLAP, so keep the VST3.

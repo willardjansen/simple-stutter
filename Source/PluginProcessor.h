@@ -60,6 +60,7 @@ public:
     static double quartersForBrakeTime (int index, double barQuarters) noexcept;
     static juce::StringArray getWobbleTimeNames();
     static double secondsForWobbleTime (int index) noexcept;
+    static juce::StringArray getWobbleSourceNames();
     static constexpr int numGrids = 11;               // getGridNames().size()
 
     //==============================================================================
@@ -169,6 +170,7 @@ private:
     std::atomic<float>* wobbleDepthParam = nullptr;
     std::atomic<float>* wobbleDirtParam  = nullptr;
     std::atomic<float>* wobbleBendParam  = nullptr;
+    std::atomic<float>* wobbleSourceParam = nullptr;
 
     StutterEngine engine;
     BrakeEngine brake;

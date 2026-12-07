@@ -213,9 +213,15 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     dirtSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     dirtSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 20);
     dirtSlider.setColour (juce::Slider::trackColourId, accent);
-    dirtSlider.setTooltip ("VHS character during WOBBLE: a narrower band, crunchy saturation, "
-                           "tape hiss and the odd dropout. 0% is a clean wobble.");
+    dirtSlider.setTooltip ("How much of the Source's character WOBBLE gets: a narrower band, crunchy "
+                           "saturation, hiss, ticks and the odd dropout. 0% is a clean wobble.");
     addAndMakeVisible (dirtSlider);
+
+    setUpCaption (sourceLabel, "Source");
+    setUpCombo (sourceBox, SimpleStutterAudioProcessor::getWobbleSourceNames(),
+                "What Dirt sounds like. VHS: a home VCR with its head-switching buzz. Camcorder: "
+                "a tiny mic and speaker, narrow and honky, with motor rumble. Wire: a 1920s wire "
+                "recording, very narrow and crackly but still clear.");
 
     setUpCaption (bendLabel, "Bend");
     bendSlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -254,11 +260,12 @@ SimpleStutterAudioProcessorEditor::SimpleStutterAudioProcessorEditor (SimpleStut
     dirtSlider.setTextValueSuffix ("%");
     dirtSlider.setNumDecimalPlacesToDisplay (0);
     bendAttachment      = std::make_unique<SliderAttachment> (processor.apvts, "wobblebend", bendSlider);
+    sourceAttachment    = std::make_unique<ComboAttachment> (processor.apvts, "wobblesource", sourceBox);
     intervalAttachment  = std::make_unique<ComboAttachment> (processor.apvts, "interval", intervalBox);
     quantizeAttachment  = std::make_unique<ButtonAttachment> (processor.apvts, "quantize", quantizeButton);
     autoAttachment      = std::make_unique<ButtonAttachment> (processor.apvts, "auto", autoButton);
 
-    setSize (940, 500);
+    setSize (940, 532);
     timerCallback();
     startTimerHz (30);
 }
@@ -368,6 +375,7 @@ void SimpleStutterAudioProcessorEditor::resized()
     row (left, wobbleLabel, wobbleBox);
     row (left, depthLabel, depthSlider);
     row (left, dirtLabel, dirtSlider);
+    row (left, sourceLabel, sourceBox);
     row (left, bendLabel, bendSlider);
     quantizeButton.setBounds (left.removeFromTop (26));
 

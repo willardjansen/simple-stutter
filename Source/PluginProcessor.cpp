@@ -54,6 +54,12 @@ juce::StringArray SimpleStutterAudioProcessor::getWobbleTimeNames()
     return { "250 ms", "500 ms", "750 ms", "1 s", "1.5 s", "2 s" };
 }
 
+juce::StringArray SimpleStutterAudioProcessor::getWobbleSourceNames()
+{
+    // In WobbleEngine::Source order.
+    return { "VHS", "Camcorder", "Wire" };
+}
+
 double SimpleStutterAudioProcessor::secondsForWobbleTime (int index) noexcept
 {
     static constexpr double seconds[] = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
@@ -145,6 +151,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SimpleStutterAudioProcessor:
         juce::ParameterID { "wobblebend", 1 }, "Wobble Bend",
         juce::NormalisableRange<float> (-100.0f, 100.0f, 1.0f), -100.0f));
 
+    // What Dirt sounds like. Stored by index: add sources only at the end.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "wobblesource", 1 }, "Wobble Source", getWobbleSourceNames(), 0));   // VHS
+
     return layout;
 }
 
@@ -175,6 +185,7 @@ SimpleStutterAudioProcessor::SimpleStutterAudioProcessor()
     wobbleDepthParam = apvts.getRawParameterValue ("wobbledepth");
     wobbleDirtParam  = apvts.getRawParameterValue ("wobbledirt");
     wobbleBendParam  = apvts.getRawParameterValue ("wobblebend");
+    wobbleSourceParam = apvts.getRawParameterValue ("wobblesource");
 }
 
 bool SimpleStutterAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -349,7 +360,8 @@ void SimpleStutterAudioProcessor::updateBrake (const Transport& t)
 void SimpleStutterAudioProcessor::triggerWobble()
 {
     wobble.trigger (secondsForWobbleTime ((int) wobbleTimeParam->load()) * getSampleRate(),
-                    wobbleDepthParam->load() / 100.0f, wobbleDirtParam->load() / 100.0f);
+                    wobbleDepthParam->load() / 100.0f, wobbleDirtParam->load() / 100.0f,
+                    (int) wobbleSourceParam->load());
 }
 
 //==============================================================================
