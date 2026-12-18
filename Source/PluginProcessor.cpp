@@ -235,7 +235,9 @@ StutterEngine::Settings SimpleStutterAudioProcessor::makeSettings (const Transpo
     s.sliceSamples = quartersForGrid (activeGrid(), t.barQuarters) * t.samplesPerQuarter;
     s.gate = gateParam->load() / 100.0f;
     s.decay = 1.0f - tailParam->load() / 100.0f;   // Tail is the level kept per repeat
-    s.pitchSemitones = pitchParam->load();
+    // Back onto the 0.1 steps: on Apple Silicon the parameter's own snapping can leave 0
+    // a hair off, and then the repeats are no longer exact copies.
+    s.pitchSemitones = (float) juce::roundToInt (pitchParam->load() * 10.0f) / 10.0f;
     s.direction = (StutterEngine::Direction) juce::jlimit (0, 2, (int) directionParam->load());
     s.mix = mixParam->load() > 0.5f;
     s.fadeSamples = juce::roundToInt (fadeParam->load() / 1000.0 * getSampleRate());
