@@ -25,8 +25,8 @@ Then rescan plugins in your DAW.
 
 ### macOS
 
-The build is universal (Apple Silicon and Intel) and needs macOS 11 or later. It has not
-been tested in a DAW on macOS yet. Unzip and put `Simple Stutter.vst3` in:
+The build is universal (Apple Silicon and Intel) and needs macOS 11 or later. It has
+been tested in Cubase on macOS. Unzip and put `Simple Stutter.vst3` in:
 
 ```
 /Library/Audio/Plug-Ins/VST3/
@@ -79,14 +79,14 @@ stutter at that rate. **B3**, just above them, holds **BRAKE**, and **C4** fires
 A held note picks the rate and overrides the **Grid** setting while it is held. A long
 note means a long stutter, so use short notes where you want short bursts.
 
-### Ableton Live (untested)
+### Ableton Live
 
 1. Put **Simple Stutter** on the track you want to stutter.
 2. Create a MIDI track. Set its **MIDI To** to that track, and in the dropdown underneath
    pick **Simple Stutter**.
 3. Draw or play notes on the MIDI track (arm it, or set Monitor to `In`, to play live).
 
-### Bitwig Studio (untested)
+### Bitwig Studio
 
 Put **Simple Stutter** on the track. Route a note track's output to it, or use Bitwig's
 Note Receiver device on the track in front of it.

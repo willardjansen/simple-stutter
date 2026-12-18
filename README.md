@@ -95,7 +95,7 @@ fetched. No JUCE patch is needed.
 ## Status
 
 The engine, all four triggers, Brake, Wobble and the editor are done, with headless checks for each.
-Tested in Cubase; Ableton Live and Bitwig are untested.
+Tested in Cubase on macOS, and in Cubase, Bitwig and Ableton Live on Windows.
 
 ## Licence
 
