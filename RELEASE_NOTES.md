@@ -1,3 +1,13 @@
+## Simple Stutter 0.3.1
+
+The first macOS build. On Windows nothing audible has changed from 0.3.0, so there is no need
+to update.
+
+- **macOS download**, VST3 and CLAP, universal (Apple Silicon and Intel), for macOS 11 or later.
+  It is not notarised, so you need to clear the quarantine flag once: see `INSTALL.md`.
+- **Pitch at 0 is now exactly 0 on Apple Silicon.** A rounding error there kept repeats from
+  being exact copies of the original.
+
 ## Simple Stutter 0.3.0
 
 Makes **Wobble** sound more like real worn tape, with a choice of what it is played back on.
