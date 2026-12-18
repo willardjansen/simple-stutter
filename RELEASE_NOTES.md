@@ -19,5 +19,6 @@ Makes **Wobble** sound more like real worn tape, with a choice of what it is pla
 Projects saved with 0.2.0 load with Source on VHS, but wobbles sound different from before
 because the waver and the band have changed.
 
-**Windows only** for now. **Tested in Cubase.** Ableton Live and Bitwig should work but
+**Windows and macOS** (universal). The macOS build has not been
+tested in a DAW yet. **Tested in Cubase on Windows.** Ableton Live and Bitwig should work but
 are untested. See `INSTALL.md` in the download for setup and MIDI routing.
